@@ -73,26 +73,23 @@
         .hud-hp {
             color: #69db7c;
         }
-        .top-controls {
-            display: flex;
-            gap: 8px;
+        #fullscreen-btn {
+            position: fixed;
+            top: calc(12px + env(safe-area-inset-top));
+            right: calc(12px + env(safe-area-inset-right));
+            z-index: 30;
             pointer-events: auto;
-        }
-        #orientation-btn, #fullscreen-btn {
-            pointer-events: auto;
-            background: rgba(33, 37, 41, 0.88);
+            background: rgba(33, 37, 41, 0.92);
             color: #fff;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 9px 12px;
             border-radius: 8px;
             cursor: pointer;
             font-size: 12px;
             font-weight: 700;
             white-space: nowrap;
         }
-        #orientation-btn:active, #fullscreen-btn:active {
-            transform: scale(0.96);
-        }
+        #fullscreen-btn:active { transform: scale(0.96); }
         .joystick-zone {
             position: absolute;
             top: 0;
@@ -181,10 +178,7 @@
                 <span>Враги: <span id="zombie-val" class="hud-val">0</span></span>
                 <span>Счёт: <span id="score-val" class="hud-val">0</span></span>
             </div>
-            <div class="top-controls">
-                <button id="orientation-btn">Экран: АВТО</button>
-                <button id="fullscreen-btn" type="button">На весь экран</button>
-            </div>
+            <button id="fullscreen-btn" type="button">На весь экран</button>
         </div>
 
         <div id="banner-msg" class="banner-msg"></div>
@@ -215,15 +209,8 @@
             const endDesc = document.getElementById('end-desc');
             const startBtn = document.getElementById('start-btn');
             const restartBtn = document.getElementById('restart-btn');
-            const orientBtn = document.getElementById('orientation-btn');
             const fullscreenBtn = document.getElementById('fullscreen-btn');
             const bannerMsg = document.getElementById('banner-msg');
-
-            const ORIENT_AUTO = 0;
-            const ORIENT_LANDSCAPE = 1;
-            const ORIENT_PORTRAIT = 2;
-            const MODES = ['АВТО', 'АЛЬБОМНАЯ', 'КНИЖНАЯ'];
-            let orientationMode = ORIENT_AUTO;
 
             const WORLD_W = 1800;
             const WORLD_H = 1800;
@@ -443,35 +430,39 @@
                 return true;
             }
 
-            orientBtn.addEventListener('click', function() {
-                orientationMode = (orientationMode + 1) % 3;
-                orientBtn.textContent = 'Экран: ' + MODES[orientationMode];
-                if (screen.orientation && screen.orientation.lock) {
-                    try {
-                        if (orientationMode === ORIENT_LANDSCAPE) screen.orientation.lock('landscape').catch(function() {});
-                        else if (orientationMode === ORIENT_PORTRAIT) screen.orientation.lock('portrait').catch(function() {});
-                        else screen.orientation.unlock();
-                    } catch (e) {}
-                }
-                resize();
-            });
-
             function syncFullscreenButton() {
-                fullscreenBtn.textContent = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
+                const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+                fullscreenBtn.textContent = active ? 'Выйти из полного экрана' : 'На весь экран';
             }
 
-            fullscreenBtn.addEventListener('click', function() {
-                if (document.fullscreenElement) {
-                    if (document.exitFullscreen) document.exitFullscreen().catch(function() {});
-                    return;
-                }
-                const target = document.getElementById('game-container');
-                if (target && target.requestFullscreen) {
-                    target.requestFullscreen().then(syncFullscreenButton).catch(function() {});
+            fullscreenBtn.addEventListener('click', async function() {
+                const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+                try {
+                    if (active) {
+                        if (document.exitFullscreen) await document.exitFullscreen();
+                        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                        else throw new Error('Выход из полноэкранного режима не поддерживается браузером.');
+                    } else {
+                        const target = document.getElementById('game-container');
+                        if (target.requestFullscreen) await target.requestFullscreen();
+                        else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
+                        else throw new Error('Браузер не поддерживает полноэкранный режим. Открой игру через установленное приложение.');
+                    }
+                    syncFullscreenButton();
+                    resize();
+                } catch (error) {
+                    bannerMsg.textContent = error && error.message ? error.message : 'Не удалось включить полный экран.';
+                    bannerMsg.style.opacity = '1';
+                    window.setTimeout(function() { bannerMsg.style.opacity = '0'; }, 2600);
                 }
             });
 
             document.addEventListener('fullscreenchange', function() {
+                syncFullscreenButton();
+                resize();
+                window.setTimeout(resize, 120);
+            });
+            document.addEventListener('webkitfullscreenchange', function() {
                 syncFullscreenButton();
                 resize();
                 window.setTimeout(resize, 120);
