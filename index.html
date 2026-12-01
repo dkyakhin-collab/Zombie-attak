@@ -203,6 +203,23 @@
         (function() {
             const canvas = document.getElementById('gameCanvas');
             const ctx = canvas.getContext('2d');
+
+            // Compatibility fallback for browsers whose Canvas 2D context lacks roundRect().
+            if (ctx && typeof ctx.roundRect !== 'function') {
+                ctx.roundRect = function(x, y, width, height, radius) {
+                    const r = Math.max(0, Math.min(Number(radius) || 0, Math.abs(width) / 2, Math.abs(height) / 2));
+                    this.moveTo(x + r, y);
+                    this.lineTo(x + width - r, y);
+                    this.quadraticCurveTo(x + width, y, x + width, y + r);
+                    this.lineTo(x + width, y + height - r);
+                    this.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+                    this.lineTo(x + r, y + height);
+                    this.quadraticCurveTo(x, y + height, x, y + height - r);
+                    this.lineTo(x, y + r);
+                    this.quadraticCurveTo(x, y, x + r, y);
+                    this.closePath();
+                };
+            }
             const startScreen = document.getElementById('start-screen');
             const endScreen = document.getElementById('end-screen');
             const endTitle = document.getElementById('end-title');
@@ -1554,16 +1571,41 @@
                 ctx.restore();
             }
 
+            let runtimeErrorShown = false;
             function gameLoop() {
-                update();
-                render();
-                if (isRunning) {
-                    requestAnimationFrame(gameLoop);
+                if (!isRunning) return;
+                try {
+                    update();
+                    render();
+                } catch (error) {
+                    isRunning = false;
+                    console.error('Game loop failed:', error);
+                    endTitle.textContent = 'Ошибка игрового цикла';
+                    endTitle.style.color = '#ff5252';
+                    endDesc.textContent = (error && error.message) ? error.message : String(error);
+                    endScreen.style.display = 'flex';
+                    runtimeErrorShown = true;
+                    return;
+                }
+                if (isRunning) requestAnimationFrame(gameLoop);
+            }
+
+            function startGameSafely() {
+                runtimeErrorShown = false;
+                try {
+                    initGame();
+                } catch (error) {
+                    isRunning = false;
+                    console.error('Game startup failed:', error);
+                    endTitle.textContent = 'Ошибка запуска игры';
+                    endTitle.style.color = '#ff5252';
+                    endDesc.textContent = (error && error.message) ? error.message : String(error);
+                    endScreen.style.display = 'flex';
                 }
             }
 
-            startBtn.addEventListener('click', initGame);
-            restartBtn.addEventListener('click', initGame);
+            startBtn.addEventListener('click', startGameSafely);
+            restartBtn.addEventListener('click', startGameSafely);
 
             if (document.readyState === 'complete') {
                 resize();
