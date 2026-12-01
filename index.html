@@ -341,38 +341,52 @@
                 cache.ground.height = 512;
                 const gctx = cache.ground.getContext('2d');
 
-                // Rich post-apocalyptic terrain: worn asphalt/soil with grass tufts & cracks
-                gctx.fillStyle = '#333830';
+                // Layered worn concrete, soil and sparse moss. One cached tile keeps rendering cheap.
+                gctx.fillStyle = '#343a35';
                 gctx.fillRect(0, 0, 512, 512);
 
-                // Subtle organic earth & moss patches
-                for (let i = 0; i < 45; i++) {
+                for (let i = 0; i < 34; i++) {
                     const gx = Math.random() * 512;
                     const gy = Math.random() * 512;
-                    const rad = 18 + Math.random() * 45;
+                    const rad = 24 + Math.random() * 54;
                     const grad = gctx.createRadialGradient(gx, gy, 2, gx, gy, rad);
-                    grad.addColorStop(0, Math.random() < 0.5 ? 'rgba(62, 74, 48, 0.35)' : 'rgba(42, 40, 35, 0.35)');
-                    grad.addColorStop(1, 'rgba(51, 56, 48, 0)');
+                    grad.addColorStop(0, Math.random() < 0.55 ? 'rgba(83, 91, 62, 0.25)' : 'rgba(22, 25, 23, 0.28)');
+                    grad.addColorStop(1, 'rgba(52, 58, 53, 0)');
                     gctx.fillStyle = grad;
                     gctx.beginPath();
                     gctx.arc(gx, gy, rad, 0, Math.PI * 2);
                     gctx.fill();
                 }
 
-                // Fine grit & pebbles
-                for (let i = 0; i < 1200; i++) {
+                // Fine aggregate and scattered grit.
+                for (let i = 0; i < 900; i++) {
                     const r = Math.random();
-                    gctx.fillStyle = r < 0.35 ? '#262a24' : (r < 0.7 ? '#3f463a' : (r < 0.9 ? '#4d4637' : '#586942'));
-                    const sz = 1.5 + Math.random() * 4.5;
+                    gctx.fillStyle = r < 0.32 ? '#252b28' : (r < 0.68 ? '#414941' : (r < 0.9 ? '#514d40' : '#65704a'));
+                    const sz = 1 + Math.random() * 3.4;
                     gctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
                 }
 
-                // Small grass blades
-                gctx.strokeStyle = '#536b38';
-                gctx.lineWidth = 1.5;
-                for (let i = 0; i < 70; i++) {
+                // Hairline cracks with small branches.
+                for (let i = 0; i < 13; i++) {
+                    const x = Math.random() * 512;
+                    const y = Math.random() * 512;
+                    const len = 14 + Math.random() * 34;
+                    const angle = Math.random() * Math.PI * 2;
+                    gctx.strokeStyle = 'rgba(18, 22, 20, 0.42)';
+                    gctx.lineWidth = 1 + Math.random() * 0.7;
+                    gctx.beginPath();
+                    gctx.moveTo(x, y);
+                    gctx.lineTo(x + Math.cos(angle) * len * 0.55, y + Math.sin(angle) * len * 0.55);
+                    gctx.lineTo(x + Math.cos(angle + 0.3) * len, y + Math.sin(angle + 0.3) * len);
+                    gctx.stroke();
+                }
+
+                // Sparse grass tufts and tiny stones, not a carpet of clutter.
+                for (let i = 0; i < 46; i++) {
                     const bx = Math.random() * 512;
                     const by = Math.random() * 512;
+                    gctx.strokeStyle = '#596d43';
+                    gctx.lineWidth = 1.2;
                     gctx.beginPath();
                     gctx.moveTo(bx, by);
                     gctx.lineTo(bx - 2, by - 5);
@@ -380,8 +394,28 @@
                     gctx.lineTo(bx + 2, by - 4);
                     gctx.stroke();
                 }
-            }
+                for (let i = 0; i < 34; i++) {
+                    const x = Math.random() * 512, y = Math.random() * 512;
+                    gctx.fillStyle = 'rgba(12, 15, 14, 0.35)';
+                    gctx.beginPath();
+                    gctx.ellipse(x + 1, y + 2, 3 + Math.random() * 3, 1.5 + Math.random() * 2, Math.random(), 0, Math.PI * 2);
+                    gctx.fill();
+                    gctx.fillStyle = '#77776a';
+                    gctx.beginPath();
+                    gctx.ellipse(x, y, 3 + Math.random() * 3, 1.5 + Math.random() * 2, Math.random(), 0, Math.PI * 2);
+                    gctx.fill();
+                }
 
+                // Faint worn ground markings.
+                gctx.strokeStyle = 'rgba(174, 164, 130, 0.10)';
+                gctx.lineWidth = 2;
+                gctx.setLineDash([12, 18]);
+                gctx.beginPath();
+                gctx.moveTo(0, 256);
+                gctx.lineTo(512, 256);
+                gctx.stroke();
+                gctx.setLineDash([]);
+            }
             function showBanner(text) {
                 bannerMsg.textContent = text;
                 bannerMsg.style.opacity = '1';
@@ -1031,343 +1065,380 @@
                 ctx.save();
                 ctx.translate(x, y);
 
-                // Ground contact shadow
+                // Soft contact shadow and ambient occlusion.
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                 ctx.beginPath();
-                ctx.ellipse(0, 2, 15, 7.5, 0, 0, Math.PI * 2);
+                ctx.ellipse(1, 3, 17, 8, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                const bob = player.isMoving ? Math.abs(Math.sin(phase)) * 2.5 : 0;
+                const bob = player.isMoving ? Math.abs(Math.sin(phase)) * 2.2 : 0;
                 const legSwing = player.isMoving ? Math.sin(phase) * 5 : 0;
 
                 ctx.save();
                 ctx.scale(player.facing, 1);
 
-                // Backpack behind torso
-                ctx.fillStyle = '#4d4134';
+                // Backpack and straps.
+                ctx.fillStyle = '#302c25';
                 ctx.beginPath();
-                ctx.roundRect(-13, -24 - bob, 9, 15, 3);
+                ctx.roundRect(-14, -25 - bob, 11, 17, 3);
                 ctx.fill();
-                ctx.strokeStyle = '#262019';
+                ctx.fillStyle = '#62513a';
+                ctx.fillRect(-13, -23 - bob, 8, 10);
+                ctx.strokeStyle = '#201f1b';
+                ctx.lineWidth = 1.4;
+                ctx.strokeRect(-14, -25 - bob, 11, 17);
+
+                // Boots and articulated legs.
+                ctx.fillStyle = '#20251f';
+                ctx.beginPath();
+                ctx.roundRect(-6 - legSwing * 0.65, -12, 5.5, 12, 2);
+                ctx.roundRect(1 + legSwing * 0.65, -12, 5.5, 12, 2);
+                ctx.fill();
+                ctx.fillStyle = '#101513';
+                ctx.fillRect(-7 - legSwing * 0.65, -3, 7, 4);
+                ctx.fillRect(0 + legSwing * 0.65, -3, 7, 4);
+                ctx.fillStyle = '#68704a';
+                ctx.fillRect(-5 - legSwing * 0.65, -10, 3, 5);
+                ctx.fillRect(2 + legSwing * 0.65, -10, 3, 5);
+
+                // Tactical torso, vest and shoulder pads.
+                ctx.fillStyle = '#39462d';
+                ctx.beginPath();
+                ctx.roundRect(-9, -27 - bob, 18, 19, 5);
+                ctx.fill();
+                ctx.strokeStyle = '#202a1e';
                 ctx.lineWidth = 1.5;
                 ctx.stroke();
-
-                // Left & Right Legs + Boots
-                ctx.fillStyle = '#2f3628';
-                ctx.fillRect(-5 - legSwing * 0.7, -11, 5, 11);
-                ctx.fillRect(1 + legSwing * 0.7, -11, 5, 11);
-                // Boots
-                ctx.fillStyle = '#181a17';
-                ctx.fillRect(-5 - legSwing * 0.7, -2, 6, 3.5);
-                ctx.fillRect(1 + legSwing * 0.7, -2, 6, 3.5);
-
-                // Torso & Olive Tactical Vest
-                ctx.fillStyle = '#53682e';
+                ctx.fillStyle = '#657442';
                 ctx.beginPath();
-                ctx.roundRect(-8, -26 - bob, 16, 17, 4);
+                ctx.roundRect(-7, -25 - bob, 14, 13, 3);
                 ctx.fill();
-                ctx.strokeStyle = '#2b3617';
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-
-                // Vest pouches & shoulder pads
-                ctx.fillStyle = '#3b4a20';
-                ctx.fillRect(-5, -21 - bob, 10, 8);
-                ctx.fillStyle = '#657d39';
-                ctx.fillRect(-6, -24 - bob, 4, 5);
-                ctx.fillRect(2, -24 - bob, 4, 5);
-
-                // Head
-                ctx.fillStyle = '#ebba94';
+                ctx.fillStyle = '#303b27';
+                ctx.fillRect(-5, -21 - bob, 4, 7);
+                ctx.fillRect(1, -21 - bob, 4, 7);
+                ctx.fillStyle = '#a18b55';
+                ctx.fillRect(-4, -19 - bob, 2, 2);
+                ctx.fillRect(2, -19 - bob, 2, 2);
+                ctx.fillStyle = '#53613a';
                 ctx.beginPath();
-                ctx.arc(1, -32 - bob, 7.5, 0, Math.PI * 2);
+                ctx.arc(-8, -24 - bob, 4, 0, Math.PI * 2);
+                ctx.arc(8, -24 - bob, 4, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#8c6242';
+
+                // Neck, face, helmet and visor.
+                ctx.fillStyle = '#c38d68';
+                ctx.fillRect(-2, -31 - bob, 5, 5);
+                ctx.fillStyle = '#d9a47f';
+                ctx.beginPath();
+                ctx.ellipse(1, -34 - bob, 7, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#80583e';
                 ctx.lineWidth = 1;
                 ctx.stroke();
-
-                // Eye
-                ctx.fillStyle = '#1f2326';
-                ctx.fillRect(4, -33.5 - bob, 2.2, 2.2);
-
-                // Olive Patrol Cap with Visor
-                ctx.fillStyle = '#3c5227';
+                ctx.fillStyle = '#303d28';
                 ctx.beginPath();
-                ctx.arc(0, -34.5 - bob, 7.8, Math.PI, 0);
+                ctx.arc(0, -36 - bob, 8, Math.PI, 0);
                 ctx.fill();
-                ctx.fillRect(-7.5, -35.5 - bob, 15, 3.5);
-                // Visor
-                ctx.fillStyle = '#273619';
-                ctx.beginPath();
-                ctx.moveTo(4, -34.5 - bob);
-                ctx.lineTo(13, -32.5 - bob);
-                ctx.lineTo(4, -31.5 - bob);
-                ctx.closePath();
-                ctx.fill();
+                ctx.fillRect(-8, -36 - bob, 16, 3);
+                ctx.fillStyle = '#1d281e';
+                ctx.fillRect(3, -34 - bob, 3, 2);
+                ctx.fillStyle = '#b3a16c';
+                ctx.fillRect(-2, -41 - bob, 4, 1.5);
 
                 ctx.restore();
 
-                // Rifle rotated towards aim angle
+                // Rifle with receiver, barrel, sight and hands.
                 ctx.save();
-                ctx.translate(0, -16 - bob);
+                ctx.translate(0, -17 - bob);
                 ctx.rotate(angle);
                 if (player.facing === -1) ctx.scale(1, -1);
-
                 const rx = -player.recoil;
-                // Stock & receiver
-                ctx.fillStyle = '#1e2226';
-                ctx.fillRect(rx - 6, -2.5, 28, 5);
-                // Handguard
-                ctx.fillStyle = '#3f464e';
-                ctx.fillRect(rx + 6, -3, 10, 6);
-                // Magazine
-                ctx.fillStyle = '#141619';
-                ctx.fillRect(rx + 3, 2, 4, 6);
-                // Hands holding rifle
-                ctx.fillStyle = '#ebba94';
+                ctx.fillStyle = '#171c1d';
+                ctx.fillRect(rx - 8, -2.5, 31, 5);
+                ctx.fillStyle = '#48504b';
+                ctx.fillRect(rx + 3, -3.5, 12, 7);
+                ctx.fillStyle = '#242b29';
+                ctx.fillRect(rx + 20, -1.5, 9, 3);
+                ctx.fillRect(rx + 6, -5, 2, 2);
+                ctx.fillRect(rx + 5, 2, 4, 7);
+                ctx.fillStyle = '#c38d68';
                 ctx.beginPath();
                 ctx.arc(rx + 2, 1, 3, 0, Math.PI * 2);
-                ctx.arc(rx + 12, 1, 3, 0, Math.PI * 2);
+                ctx.arc(rx + 13, 1, 3, 0, Math.PI * 2);
                 ctx.fill();
-
                 if (player.muzzleFlash > 0) {
-                    ctx.fillStyle = '#fff3bf';
+                    ctx.fillStyle = '#fff1a8';
                     ctx.beginPath();
-                    ctx.moveTo(rx + 23, 0);
-                    ctx.lineTo(rx + 35, -6);
-                    ctx.lineTo(rx + 31, 0);
-                    ctx.lineTo(rx + 35, 6);
+                    ctx.moveTo(rx + 28, 0);
+                    ctx.lineTo(rx + 40, -6);
+                    ctx.lineTo(rx + 35, 0);
+                    ctx.lineTo(rx + 40, 6);
                     ctx.closePath();
                     ctx.fill();
                 }
                 ctx.restore();
-
                 ctx.restore();
             }
-
-            // 2.5D Isometric-style full-body Zombies & Butcher Boss
             function drawZombie(z) {
                 ctx.save();
                 ctx.translate(z.x, z.y);
-
                 if (z.emerging) {
                     const s = Math.max(0.15, z.emergeProgress);
                     ctx.scale(s, s);
                     ctx.globalAlpha = s;
                 }
 
-                const facing = (player.x < z.x) ? -1 : 1;
-                const bob = Math.abs(Math.sin(z.walkPhase)) * 2.5;
-                const legSwing = Math.sin(z.walkPhase) * 4.5;
-
-                // Shadow
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                const facing = player.x < z.x ? -1 : 1;
+                const bob = Math.abs(Math.sin(z.walkPhase)) * 2.8;
+                const legSwing = Math.sin(z.walkPhase) * 4.8;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
                 ctx.beginPath();
-                ctx.ellipse(0, 2, z.radius * 1.05, z.radius * 0.5, 0, 0, Math.PI * 2);
+                ctx.ellipse(1, 3, z.radius * 1.12, z.radius * 0.52, 0, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.save();
                 ctx.scale(facing, 1);
 
                 if (z.isBoss) {
-                    // Massive Butcher Boss with twin tanks, bloodied white coat & circular saw
-                    // Twin pressurized tanks on back
-                    ctx.fillStyle = '#747c85';
+                    // Heavy butcher silhouette with layered coat, tanks and rotating saw.
+                    ctx.fillStyle = '#515c62';
                     ctx.beginPath();
-                    ctx.roundRect(-22, -44 - bob, 8, 24, 3);
-                    ctx.roundRect(-16, -42 - bob, 8, 24, 3);
+                    ctx.roundRect(-23, -46 - bob, 9, 27, 3);
+                    ctx.roundRect(-13, -44 - bob, 9, 25, 3);
                     ctx.fill();
-                    ctx.strokeStyle = '#2b3036';
-                    ctx.lineWidth = 1.5;
+                    ctx.fillStyle = '#a6afb3';
+                    ctx.fillRect(-21, -44 - bob, 3, 19);
+                    ctx.fillRect(-11, -42 - bob, 3, 17);
+                    ctx.fillStyle = '#282d30';
+                    ctx.fillRect(-12 - legSwing * 0.5, -15, 10, 15);
+                    ctx.fillRect(3 + legSwing * 0.5, -15, 10, 15);
+                    ctx.fillStyle = '#111719';
+                    ctx.fillRect(-14 - legSwing * 0.5, -3, 12, 4);
+                    ctx.fillRect(2 + legSwing * 0.5, -3, 12, 4);
+
+                    ctx.fillStyle = '#c8c9c2';
+                    ctx.beginPath();
+                    ctx.roundRect(-18, -47 - bob, 36, 35, 8);
+                    ctx.fill();
+                    ctx.strokeStyle = '#737a78';
+                    ctx.lineWidth = 2;
                     ctx.stroke();
-
-                    // Thick legs
-                    ctx.fillStyle = '#2b3036';
-                    ctx.fillRect(-11 - legSwing * 0.6, -15, 9, 15);
-                    ctx.fillRect(3 + legSwing * 0.6, -15, 9, 15);
-
-                    // Broad body in bloodied white butcher coat
-                    ctx.fillStyle = '#e9ecef';
+                    ctx.fillStyle = '#8d2827';
+                    ctx.fillRect(-12, -40 - bob, 25, 27);
+                    ctx.fillStyle = '#c8c9c2';
+                    ctx.fillRect(-3, -45 - bob, 5, 30);
+                    ctx.fillStyle = '#64201e';
                     ctx.beginPath();
-                    ctx.roundRect(-17, -46 - bob, 34, 33, 8);
+                    ctx.arc(9, -34 - bob, 5, 0, Math.PI * 2);
+                    ctx.arc(-7, -22 - bob, 4, 0, Math.PI * 2);
                     ctx.fill();
-                    ctx.strokeStyle = '#868e96';
-                    ctx.lineWidth = 1.5;
+
+                    ctx.fillStyle = '#6b9a50';
+                    ctx.beginPath();
+                    ctx.arc(3, -55 - bob, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#345b2d';
                     ctx.stroke();
+                    ctx.fillStyle = '#1a251b';
+                    ctx.fillRect(-4, -59 - bob, 4, 3);
+                    ctx.fillRect(7, -59 - bob, 4, 3);
+                    ctx.fillStyle = '#ff3b32';
+                    ctx.fillRect(8, -59 - bob, 3, 2);
 
-                    // Heavy blood apron & splatters
-                    ctx.fillStyle = '#b51c1c';
-                    ctx.fillRect(-10, -40 - bob, 22, 26);
-                    ctx.beginPath();
-                    ctx.arc(8, -32 - bob, 6, 0, Math.PI * 2);
-                    ctx.arc(-6, -22 - bob, 5, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // Monster head
-                    ctx.fillStyle = '#6ba34e';
-                    ctx.beginPath();
-                    ctx.arc(3, -53 - bob, 12, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = '#375c24';
-                    ctx.lineWidth = 1.5;
-                    ctx.stroke();
-
-                    // Glowing red eyes
-                    ctx.fillStyle = '#ff2a2a';
-                    ctx.fillRect(8, -56 - bob, 3.5, 3.5);
-
-                    // Circular saw arm
-                    ctx.fillStyle = '#343a40';
-                    ctx.fillRect(8, -28 - bob, 22, 8);
-
-                    const sawRot = Date.now() * 0.028;
+                    ctx.fillStyle = '#343b3e';
+                    ctx.fillRect(9, -29 - bob, 24, 8);
+                    const sawRot = Date.now() * 0.025;
                     ctx.save();
-                    ctx.translate(32, -24 - bob);
+                    ctx.translate(34, -25 - bob);
                     ctx.rotate(sawRot);
-                    ctx.fillStyle = '#dee2e6';
+                    ctx.fillStyle = '#aeb8bc';
                     ctx.beginPath();
-                    const teeth = 12;
-                    for (let t = 0; t < teeth * 2; t++) {
-                        const rad = (t % 2 === 0) ? 13 : 9;
-                        const a = (t / (teeth * 2)) * Math.PI * 2;
-                        if (t === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-                        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                    for (let t = 0; t < 24; t++) {
+                        const radius = t % 2 === 0 ? 14 : 10;
+                        const a = t * Math.PI / 12;
+                        if (t === 0) ctx.moveTo(Math.cos(a) * radius, Math.sin(a) * radius);
+                        else ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
                     }
                     ctx.closePath();
                     ctx.fill();
-                    ctx.fillStyle = '#b51c1c';
+                    ctx.strokeStyle = '#4a5357';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.fillStyle = '#4c5559';
                     ctx.beginPath();
                     ctx.arc(0, 0, 5, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 } else {
-                    // Regular full-body zombie
-                    const shirtColors = ['#3d444d', '#4f463c', '#364954'];
+                    const shirtColors = ['#3b4544', '#51463d', '#354b50'];
                     const shirtColor = shirtColors[z.variant % shirtColors.length];
 
-                    // Legs
-                    ctx.fillStyle = '#25292e';
-                    ctx.fillRect(-5 - legSwing * 0.7, -10, 4.5, 10);
-                    ctx.fillRect(1 + legSwing * 0.7, -10, 4.5, 10);
+                    // Torn trousers and heavy boots.
+                    ctx.fillStyle = '#252c2b';
+                    ctx.beginPath();
+                    ctx.roundRect(-6 - legSwing * 0.65, -12, 5, 12, 2);
+                    ctx.roundRect(1 + legSwing * 0.65, -12, 5, 12, 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#171d1d';
+                    ctx.fillRect(-7 - legSwing * 0.65, -3, 7, 4);
+                    ctx.fillRect(0 + legSwing * 0.65, -3, 7, 4);
 
-                    // Hunched torso
+                    // Ragged torso and torn sleeves.
                     ctx.fillStyle = shirtColor;
                     ctx.beginPath();
-                    ctx.roundRect(-7, -25 - bob, 14, 16, 4);
+                    ctx.roundRect(-8, -27 - bob, 16, 18, 4);
                     ctx.fill();
+                    ctx.fillStyle = '#242b2a';
+                    ctx.fillRect(-7, -13 - bob, 5, 3);
+                    ctx.fillRect(2, -12 - bob, 5, 3);
+                    ctx.fillStyle = '#6b9c55';
+                    const reach = Math.sin(z.walkPhase * 1.2) * 3;
+                    ctx.save();
+                    ctx.translate(0, -22 - bob);
+                    ctx.rotate(-0.12 + reach * 0.018);
+                    ctx.fillRect(3, -2, 15, 5);
+                    ctx.fillRect(-12, 2, 13, 4);
+                    ctx.restore();
 
-                    // Blood stain on shirt
-                    ctx.fillStyle = '#9e2626';
+                    // Exposed skin, wounds and sunken eyes.
+                    ctx.fillStyle = '#6eaa62';
                     ctx.beginPath();
-                    ctx.arc(2, -19 - bob, 3.5, 0, Math.PI * 2);
+                    ctx.ellipse(2, -34 - bob, 7.5, 8.5, 0.08, 0, Math.PI * 2);
                     ctx.fill();
-
-                    // Outstretched zombie arms
-                    const reach = Math.sin(z.walkPhase) * 2;
-                    ctx.fillStyle = '#62b354';
-                    ctx.fillRect(4, -22 - bob + reach, 13, 4);
-                    ctx.fillRect(3, -18 - bob - reach, 12, 3.8);
-
-                    // Zombie head
-                    ctx.fillStyle = '#6ed47d';
-                    ctx.beginPath();
-                    ctx.arc(2, -31 - bob, 7.2, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = '#36753f';
-                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = '#365d39';
+                    ctx.lineWidth = 1.2;
                     ctx.stroke();
-
-                    // Dark hollow eye
-                    ctx.fillStyle = '#18241a';
-                    ctx.fillRect(5, -32.5 - bob, 2.5, 2.5);
+                    ctx.fillStyle = '#273629';
+                    ctx.fillRect(4, -36 - bob, 3, 3);
+                    ctx.fillRect(-2, -35 - bob, 2, 2);
+                    ctx.fillStyle = '#a52f2b';
+                    ctx.beginPath();
+                    ctx.arc(7, -29 - bob, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#28362a';
+                    ctx.fillRect(-2, -26 - bob, 5, 1.5);
+                    ctx.fillStyle = 'rgba(24, 35, 25, 0.55)';
+                    ctx.fillRect(-5, -19 - bob, 5, 3);
                 }
 
                 ctx.restore();
 
-                // HP bar above head
                 if (!z.emerging && z.hp < z.maxHp) {
                     const barW = z.radius * 2;
-                    const barY = z.isBoss ? -72 : -44;
-                    ctx.fillStyle = 'rgba(0,0,0,0.65)';
-                    ctx.fillRect(-z.radius, barY, barW, 4.5);
-                    ctx.fillStyle = z.isBoss ? '#ff6b6b' : '#51cf66';
-                    ctx.fillRect(-z.radius, barY, barW * Math.max(0, z.hp / z.maxHp), 4.5);
+                    const barY = z.isBoss ? -75 : -46;
+                    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+                    ctx.fillRect(-z.radius, barY, barW, 5);
+                    ctx.fillStyle = z.isBoss ? '#ff625d' : '#75c96b';
+                    ctx.fillRect(-z.radius, barY, barW * Math.max(0, z.hp / z.maxHp), 5);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+                    ctx.lineWidth = 0.8;
+                    ctx.strokeRect(-z.radius, barY, barW, 5);
                 }
-
                 ctx.restore();
             }
-
-            // 2.5D Wooden supply crate with top face & front face
             function drawCrate25D(c) {
                 const s = c.size;
-                const h = 14; // 2.5D extrusion height
+                const h = 15;
+                const topY = c.y - h;
 
-                // Ground shadow
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-                ctx.fillRect(c.x + 5, c.y + 6, s, s);
-
-                // Front vertical wall of crate
-                ctx.fillStyle = '#6b401b';
+                // Contact shadow and dark front extrusion.
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                ctx.beginPath();
+                ctx.ellipse(c.x + s * 0.52, c.y + s - 2, s * 0.62, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#4d2e19';
                 ctx.fillRect(c.x, c.y + s - h, s, h);
-                ctx.strokeStyle = '#3b220c';
+                ctx.fillStyle = '#754522';
+                ctx.fillRect(c.x + 2, c.y + s - h + 2, s - 4, h - 3);
+                ctx.strokeStyle = '#352114';
                 ctx.lineWidth = 1.5;
                 ctx.strokeRect(c.x, c.y + s - h, s, h);
 
-                // Top lid of crate (shifted up by h)
-                const topY = c.y - h;
-                ctx.fillStyle = '#9e6430';
+                // Top plane with wood grain and slats.
+                const wood = ctx.createLinearGradient(c.x, topY, c.x + s, topY + s);
+                wood.addColorStop(0, '#b77b42');
+                wood.addColorStop(0.55, '#936035');
+                wood.addColorStop(1, '#704627');
+                ctx.fillStyle = wood;
                 ctx.fillRect(c.x, topY, s, s - h);
-
-                // Wood slats on top
-                ctx.fillStyle = '#b5763c';
-                ctx.fillRect(c.x + 3, topY + 3, s - 6, 8);
-                ctx.fillRect(c.x + 3, topY + 14, s - 6, 8);
-                ctx.fillRect(c.x + 3, topY + 25, s - 6, 3);
-
-                // Diagonal brace & metal corners
-                ctx.strokeStyle = '#5c3614';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(c.x + 1, topY + 1, s - 2, s - h - 2);
+                ctx.strokeStyle = 'rgba(48, 29, 16, 0.65)';
+                ctx.lineWidth = 1.2;
+                for (let i = 1; i < 4; i++) {
+                    const yy = topY + i * 9;
+                    ctx.beginPath();
+                    ctx.moveTo(c.x + 4, yy);
+                    ctx.lineTo(c.x + s - 4, yy);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = 'rgba(224, 170, 105, 0.55)';
+                ctx.lineWidth = 1;
                 ctx.beginPath();
-                ctx.moveTo(c.x + 4, topY + 4);
-                ctx.lineTo(c.x + s - 4, topY + s - h - 4);
+                ctx.moveTo(c.x + 5, topY + 5);
+                ctx.lineTo(c.x + s - 5, topY + 5);
+                ctx.moveTo(c.x + 5, topY + 22);
+                ctx.lineTo(c.x + s - 5, topY + 22);
                 ctx.stroke();
 
-                // Metal corners
-                ctx.fillStyle = '#2c3138';
+                // Reinforced frame, diagonal brace and metal corners.
+                ctx.strokeStyle = '#4b2e19';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(c.x + 2, topY + 2, s - 4, s - h - 4);
+                ctx.beginPath();
+                ctx.moveTo(c.x + 5, topY + 4);
+                ctx.lineTo(c.x + s - 5, topY + s - h - 4);
+                ctx.stroke();
+                ctx.fillStyle = '#30383a';
                 ctx.fillRect(c.x, topY, 7, 7);
                 ctx.fillRect(c.x + s - 7, topY, 7, 7);
                 ctx.fillRect(c.x, topY + s - h - 7, 7, 7);
                 ctx.fillRect(c.x + s - 7, topY + s - h - 7, 7, 7);
+                ctx.fillStyle = '#aab0a8';
+                ctx.fillRect(c.x + 2, topY + 2, 2, 2);
+                ctx.fillRect(c.x + s - 5, topY + 2, 2, 2);
 
                 if (c.hp < c.maxHp) {
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-                    ctx.fillRect(c.x, topY - 7, s, 4);
-                    ctx.fillStyle = '#ffd43b';
-                    ctx.fillRect(c.x, topY - 7, s * (c.hp / c.maxHp), 4);
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    ctx.fillRect(c.x, topY - 8, s, 5);
+                    ctx.fillStyle = '#e5b94b';
+                    ctx.fillRect(c.x, topY - 8, s * (c.hp / c.maxHp), 5);
                 }
             }
-
-            // 2.5D Concrete barrier wall with top cap & front face
             function drawWall25D(w) {
-                const wallH = 18;
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-                ctx.fillRect(w.x + 5, w.y + 6, w.w, w.h);
+                const wallH = 19;
+                // Broad soft shadow gives the barrier a clear footprint.
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+                ctx.fillRect(w.x + 7, w.y + 8, w.w, w.h + 2);
 
-                // Front concrete face
-                ctx.fillStyle = '#495057';
+                // Front vertical face.
+                const face = ctx.createLinearGradient(w.x, w.y - wallH, w.x, w.y + w.h);
+                face.addColorStop(0, '#626d70');
+                face.addColorStop(1, '#353e40');
+                ctx.fillStyle = face;
                 ctx.fillRect(w.x, w.y - wallH, w.w, w.h + wallH);
 
-                // Top cap face
-                ctx.fillStyle = '#78828c';
+                // Top surface and bevel.
+                ctx.fillStyle = '#87918d';
                 ctx.fillRect(w.x, w.y - wallH, w.w, w.h);
+                ctx.fillStyle = 'rgba(224, 229, 216, 0.28)';
+                ctx.fillRect(w.x + 2, w.y - wallH + 2, Math.max(0, w.w - 4), 2);
+                ctx.fillStyle = '#30383a';
+                ctx.fillRect(w.x, w.y + w.h - 3, w.w, 3);
 
-                // Highlight edge
-                ctx.strokeStyle = '#adb5bd';
-                ctx.lineWidth = 1.5;
-                ctx.strokeRect(w.x + 0.75, w.y - wallH + 0.75, Math.max(0, w.w - 1.5), Math.max(0, w.h - 1.5));
+                // Concrete seams, chips and restrained edge highlights.
+                ctx.strokeStyle = 'rgba(31, 39, 39, 0.48)';
+                ctx.lineWidth = 1.2;
+                for (let x = w.x + 34; x < w.x + w.w - 8; x += 48) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, w.y - wallH + 3);
+                    ctx.lineTo(x, w.y + w.h - 2);
+                    ctx.stroke();
+                }
+                ctx.strokeStyle = 'rgba(199, 207, 196, 0.42)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(w.x + 0.75, w.y - wallH + 0.75, Math.max(0, w.w - 1.5), Math.max(0, w.h + wallH - 1.5));
+                ctx.fillStyle = 'rgba(35, 43, 41, 0.35)';
+                ctx.fillRect(w.x + 8, w.y - 4, Math.min(18, w.w - 12), 3);
             }
-
             function render() {
                 const dpr = canvas.width / (window.innerWidth || 800);
                 ctx.save();
