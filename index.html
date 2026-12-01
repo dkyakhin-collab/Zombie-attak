@@ -2,7 +2,12 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#141619">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <title>Нападение зомби</title>
     <style>
         * {
@@ -39,7 +44,7 @@
             top: 0;
             left: 0;
             width: 100%;
-            padding: 12px 14px;
+            padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left));
             pointer-events: none;
             display: flex;
             justify-content: space-between;
@@ -67,7 +72,12 @@
         .hud-hp {
             color: #69db7c;
         }
-        #orientation-btn {
+        .top-controls {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+        #orientation-btn, #fullscreen-btn {
             pointer-events: auto;
             background: rgba(33, 37, 41, 0.88);
             color: #fff;
@@ -79,7 +89,7 @@
             font-weight: 700;
             white-space: nowrap;
         }
-        #orientation-btn:active {
+        #orientation-btn:active, #fullscreen-btn:active {
             transform: scale(0.96);
         }
         .joystick-zone {
@@ -170,7 +180,10 @@
                 <span>Враги: <span id="zombie-val" class="hud-val">0</span></span>
                 <span>Счёт: <span id="score-val" class="hud-val">0</span></span>
             </div>
-            <button id="orientation-btn">Экран: АВТО</button>
+            <div class="top-controls">
+                <button id="orientation-btn">Экран: АВТО</button>
+                <button id="fullscreen-btn" type="button">На весь экран</button>
+            </div>
         </div>
 
         <div id="banner-msg" class="banner-msg"></div>
@@ -202,6 +215,7 @@
             const startBtn = document.getElementById('start-btn');
             const restartBtn = document.getElementById('restart-btn');
             const orientBtn = document.getElementById('orientation-btn');
+            const fullscreenBtn = document.getElementById('fullscreen-btn');
             const bannerMsg = document.getElementById('banner-msg');
 
             const ORIENT_AUTO = 0;
@@ -394,11 +408,38 @@
 
             function mapTouchCoords(clientX, clientY) {
                 const w = window.innerWidth || 800;
-                const h = window.innerHeight || 600;
-                if (!rotateView) {
-                    return { x: clientX, y: clientY };
-                }
+                if (!rotateView) return { x: clientX, y: clientY };
                 return { x: clientY, y: w - clientX };
+            }
+
+            function isUiTouchTarget(target) {
+                return Boolean(target && typeof target.closest === 'function' &&
+                    target.closest('#ui-layer, .overlay-screen'));
+            }
+
+            function isTouchAssigned(identifier) {
+                return (leftStick.active && leftStick.id === identifier) ||
+                    (rightStick.active && rightStick.id === identifier);
+            }
+
+            function isTouchForJoystick(touch, isLeftSide) {
+                const pt = mapTouchCoords(touch.clientX, touch.clientY);
+                return isLeftSide ? pt.x < viewW * 0.5 : pt.x >= viewW * 0.5;
+            }
+
+            function tryCaptureStickTouch(touch, stick, isLeftSide) {
+                if (stick.active || isTouchAssigned(touch.identifier)) return false;
+                if (!isTouchForJoystick(touch, isLeftSide)) return false;
+                const pt = mapTouchCoords(touch.clientX, touch.clientY);
+                stick.active = true;
+                stick.id = touch.identifier;
+                stick.startX = pt.x;
+                stick.startY = pt.y;
+                stick.curX = pt.x;
+                stick.curY = pt.y;
+                stick.normX = 0;
+                stick.normY = 0;
+                return true;
             }
 
             orientBtn.addEventListener('click', function() {
@@ -414,46 +455,91 @@
                 resize();
             });
 
+            function syncFullscreenButton() {
+                fullscreenBtn.textContent = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
+            }
+
+            fullscreenBtn.addEventListener('click', function() {
+                if (document.fullscreenElement) {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(function() {});
+                    return;
+                }
+                const target = document.getElementById('game-container');
+                if (target && target.requestFullscreen) {
+                    target.requestFullscreen().then(syncFullscreenButton).catch(function() {});
+                }
+            });
+
+            document.addEventListener('fullscreenchange', function() {
+                syncFullscreenButton();
+                resize();
+                window.setTimeout(resize, 120);
+            });
+
             window.addEventListener('resize', resize);
+            window.addEventListener('orientationchange', function() {
+                window.setTimeout(resize, 120);
+            });
+
+            function handleJoystickTouchStart(e, stick, isLeftSide) {
+                if (isUiTouchTarget(e.target)) return;
+                let captured = false;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (stick.active) break;
+                    if (tryCaptureStickTouch(e.changedTouches[i], stick, isLeftSide)) {
+                        captured = true;
+                        break;
+                    }
+                }
+                if (captured) {
+                    e.preventDefault();
+                    initAudio();
+                }
+            }
 
             function bindDynamicJoystick(zoneEl, stick, isLeftSide) {
                 zoneEl.addEventListener('touchstart', function(e) {
-                    e.preventDefault();
-                    initAudio();
-                    if (stick.active) return;
-                    for (let i = 0; i < e.changedTouches.length; i++) {
-                        const t = e.changedTouches[i];
-                        const pt = mapTouchCoords(t.clientX, t.clientY);
-                        const matchSide = isLeftSide ? (pt.x < viewW * 0.5) : (pt.x >= viewW * 0.5);
-                        if (matchSide || !rotateView) {
-                            stick.active = true;
-                            stick.id = t.identifier;
-                            stick.startX = pt.x;
-                            stick.startY = pt.y;
-                            stick.curX = pt.x;
-                            stick.curY = pt.y;
-                            stick.normX = 0;
-                            stick.normY = 0;
-                            break;
-                        }
-                    }
+                    handleJoystickTouchStart(e, stick, isLeftSide);
                 }, { passive: false });
             }
 
+            window.addEventListener('touchstart', function(e) {
+                if (!rotateView || isUiTouchTarget(e.target)) return;
+                let captured = false;
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const t = e.changedTouches[i];
+                    if (isTouchAssigned(t.identifier)) continue;
+                    if (!leftStick.active && tryCaptureStickTouch(t, leftStick, true)) {
+                        captured = true;
+                        continue;
+                    }
+                    if (!rightStick.active && tryCaptureStickTouch(t, rightStick, false)) {
+                        captured = true;
+                        continue;
+                    }
+                }
+                if (captured) {
+                    e.preventDefault();
+                    initAudio();
+                }
+            }, { passive: false });
+
             window.addEventListener('touchmove', function(e) {
                 if (!leftStick.active && !rightStick.active) return;
-                e.preventDefault();
+                let moved = false;
                 const maxRadius = 48;
                 for (let i = 0; i < e.touches.length; i++) {
                     const t = e.touches[i];
                     const pt = mapTouchCoords(t.clientX, t.clientY);
                     if (leftStick.active && t.identifier === leftStick.id) {
                         updateStickVector(leftStick, pt.x, pt.y, maxRadius);
-                    }
-                    if (rightStick.active && t.identifier === rightStick.id) {
+                        moved = true;
+                    } else if (rightStick.active && t.identifier === rightStick.id) {
                         updateStickVector(rightStick, pt.x, pt.y, maxRadius);
+                        moved = true;
                     }
                 }
+                if (moved) e.preventDefault();
             }, { passive: false });
 
             function updateStickVector(stick, x, y, maxR) {
@@ -1499,6 +1585,14 @@
                 resize();
             } else {
                 window.addEventListener('load', resize);
+            }
+
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+                window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function(error) {
+                        console.warn('Service worker registration failed:', error);
+                    });
+                });
             }
         })();
     </script>
