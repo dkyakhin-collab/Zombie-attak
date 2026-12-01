@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Zombie Attack — 2.5D Canvas Test</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;touch-action:none;font-family:system-ui,Arial,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#hint{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);color:#eee;background:#111b;border:1px solid #ffffff33;border-radius:20px;padding:7px 13px;font-size:12px;pointer-events:none;white-space:nowrap}
+#title{position:fixed;top:12px;left:50%;transform:translateX(-50%);color:#fff;background:#111c;padding:8px 14px;border:1px solid #ffffff33;border-radius:10px;font-weight:800;letter-spacing:.08em;font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas><div id="title">ZOMBIE ATTACK · 2.5D CANVAS TEST</div>
+<div id="hint">Перемещай солдата пальцем или мышью · WASD / стрелки</div>
+<script>
+(()=>{
+'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
+let W=0,H=0,DPR=1,camX=0,camY=0,last=0;
+const world={w:1800,h:1300};
+const player={x:850,y:680,a:-.5,hp:100,phase:0};
+const zombies=[{x:1120,y:470,a:2.2,phase:0,hp:3},{x:1260,y:720,a:3.1,phase:1,hp:3},{x:650,y:420,a:.5,phase:2,hp:3},{x:1050,y:980,a:-2,phase:1,hp:3},{x:470,y:800,a:0,phase:0,hp:3}];
+const keys={},particles=[],blood=[];let pointer=null,fire=0;
+function resize(){DPR=Math.min(devicePixelRatio||1,1.7);W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*DPR);canvas.height=Math.floor(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+function rnd(n){return Math.abs(Math.sin(n*127.1+311.7)*43758.5453)%1}
+function poly(points,fill,stroke=null,lw=1){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=lw;ctx.strokeStyle=stroke;ctx.stroke()}}
+function ellipse(x,y,rx,ry,fill){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill()}
+function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.stroke()}}
+function noiseGround(){
+ctx.fillStyle='#51483a';ctx.fillRect(0,0,world.w,world.h);
+ctx.fillStyle='#393a34';ctx.beginPath();ctx.moveTo(0,260);ctx.lineTo(1800,100);ctx.lineTo(1800,1130);ctx.lineTo(0,1240);ctx.fill();
+ctx.fillStyle='#5c503d';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(560,0);ctx.lineTo(720,1300);ctx.lineTo(0,1300);ctx.fill();
+for(let i=0;i<1450;i++){let x=rnd(i+4)*world.w,y=rnd(i+92)*world.h,r=1+rnd(i+7)*3;ellipse(x,y,r*1.5,r*.65,i%3===0?'#81745a55':i%3===1?'#171a1855':'#b5a17a33')}
+ctx.lineWidth=2;ctx.strokeStyle='#1d211f99';for(let i=0;i<28;i++){let x=rnd(i+200)*world.w,y=rnd(i+300)*world.h;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+15+rnd(i)*28,y+8);ctx.lineTo(x+23+rnd(i+2)*30,y+22);ctx.stroke()}
+for(let i=0;i<105;i++){let x=rnd(i+500)*world.w,y=rnd(i+600)*world.h;ctx.strokeStyle='#71804a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y-8);ctx.moveTo(x,y);ctx.lineTo(x+5,y-10);ctx.stroke()}
+}
+function crate(x,y,s=1){ctx.save();ctx.translate(x,y);ellipse(5,15,48*s,20*s,'#0007');poly([[-39,-26],[-24,-39],[43,-39],[28,-26]],'#b18a54');poly([[28,-26],[43,-39],[43,19],[28,34]],'#67482d');poly([[-39,-26],[28,-26],[28,34],[-39,34]],'#90683f','#3c2b1d',2);ctx.strokeStyle='#4a321f';ctx.lineWidth=4;ctx.strokeRect(-31,-19,51,48);ctx.lineWidth=2;ctx.strokeStyle='#c49a62';ctx.beginPath();ctx.moveTo(-35,-22);ctx.lineTo(24,29);ctx.moveTo(24,-22);ctx.lineTo(-35,29);ctx.stroke();rounded(-7,-28,13,8,2,'#4b3828');ctx.restore()}
+function barrier(x,y,w=125){ctx.save();ctx.translate(x,y);ellipse(8,17,w*.55,18,'#0008');poly([[-w/2,-5],[-w/2+14,-27],[w/2+14,-27],[w/2,-5]],'#c2b9a2');poly([[-w/2,-5],[w/2,-5],[w/2,22],[-w/2,22]],'#8b8577','#37352f',2);ctx.save();ctx.beginPath();ctx.rect(-w/2,0,w,18);ctx.clip();ctx.strokeStyle='#9b3d30';ctx.lineWidth=12;for(let x=-w;x<w;x+=34){ctx.beginPath();ctx.moveTo(x,22);ctx.lineTo(x+28,-8);ctx.stroke()}ctx.restore();ctx.restore()}
+function barrel(x,y){ctx.save();ctx.translate(x,y);ellipse(4,12,24,10,'#0008');rounded(-19,-31,38,48,8,'#873c27','#38241c');ellipse(0,-31,19,7,'#b45b37');ellipse(0,17,19,7,'#5b2b20');ctx.strokeStyle='#d18a53';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-18,-19);ctx.lineTo(18,-19);ctx.moveTo(-18,3);ctx.lineTo(18,3);ctx.stroke();ctx.fillStyle='#e4c16a';ctx.font='bold 14px Arial';ctx.textAlign='center';ctx.fillText('☣',0,-1);ctx.restore()}
+function car(x,y){ctx.save();ctx.translate(x,y);ellipse(8,26,100,37,'#0009');rounded(-93,-40,186,78,24,'#7d4933','#2b211d');poly([[-57,-38],[-38,-67],[42,-67],[67,-38]],'#9a6448','#382b25',3);poly([[-46,-42],[-31,-61],[0,-61],[0,-42]],'#26363a');poly([[7,-61],[36,-61],[54,-42],[7,-42]],'#26363a');rounded(-101,-26,18,24,5,'#171817');rounded(83,-26,18,24,5,'#171817');rounded(-80,24,35,16,6,'#171817');rounded(49,24,35,16,6,'#171817');ctx.strokeStyle='#c18b62';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-80,-31);ctx.lineTo(75,-31);ctx.stroke();for(let i=0;i<18;i++){ctx.globalAlpha=.2;ellipse(-75+rnd(i+88)*150,-30+rnd(i+99)*56,2+rnd(i)*4,2,'#d8a17b')}ctx.globalAlpha=1;ctx.restore()}
+function soldier(x,y,a){ctx.save();ctx.translate(x,y);ctx.rotate(a);ellipse(4,18,31,15,'#0009');rounded(-17,3,13,25,5,'#30352b','#171b17');rounded(5,3,13,25,5,'#30352b','#171b17');rounded(-20,20,18,8,4,'#171b18');rounded(4,20,18,8,4,'#171b18');ellipse(0,-2,22,25,'#343d30');rounded(-18,-18,36,34,10,'#46513a','#1c241d');rounded(-13,-12,26,18,5,'#596247');rounded(-17,-3,34,9,3,'#252c23');for(let i=-1;i<=1;i++)rounded(i*11-4,7,8,9,2,'#8a6840','#30281e');rounded(-26,-15,13,26,6,'#4b523c');rounded(13,-15,13,26,6,'#4b523c');ellipse(0,-27,12,12,'#b18a68');ellipse(0,-33,14,9,'#303a32');rounded(-14,-35,28,5,3,'#59634c');rounded(7,-9,44,7,2,'#171b1a');rounded(40,-11,13,3,1,'#090d0d');rounded(19,-5,5,10,1,'#242723');ctx.restore()}
+function zombie(z){ctx.save();ctx.translate(z.x,z.y);ctx.rotate(z.a);ellipse(5,17,27,13,'#0009');rounded(-13,0,11,24,5,'#39352f');rounded(4,0,11,24,5,'#39352f');rounded(-17,-19,34,30,9,'#5d5141','#2b2823');poly([[-15,-15],[-4,-18],[0,-3],[-12,0]],'#8d3930');poly([[6,-13],[15,-12],[12,2],[5,1]],'#8d3930');rounded(-26,-17,12,23,5,'#5d5141');rounded(14,-17,12,23,5,'#5d5141');ellipse(0,-28,12,12,'#9b775d');ellipse(-4,-30,2,2,'#211a16');ellipse(5,-30,2,2,'#211a16');poly([[-7,-21],[0,-18],[8,-22],[4,-15],[-5,-15]],'#52251f');ctx.restore()}
+function decor(){
+ctx.strokeStyle='#292d2a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(40,120);ctx.lineTo(420,120);ctx.moveTo(40,120);ctx.lineTo(40,1080);ctx.stroke();ctx.strokeStyle='#71746b';ctx.lineWidth=1;for(let x=50;x<420;x+=18){ctx.beginPath();ctx.moveTo(x,120);ctx.lineTo(x,1080);ctx.stroke()}for(let y=140;y<1080;y+=18){ctx.beginPath();ctx.moveTo(40,y);ctx.lineTo(420,y);ctx.stroke()}
+ctx.save();ctx.translate(110,230);ellipse(130,70,160,65,'#0008');poly([[0,0],[245,0],[245,185],[0,185]],'#555044','#292820',4);poly([[0,0],[40,-30],[280,-30],[245,0]],'#746b59');poly([[245,0],[280,-30],[280,155],[245,185]],'#393b34');rounded(25,35,62,120,4,'#252824','#9a8b6e');rounded(105,25,100,65,3,'#2b302b','#887a60');ctx.fillStyle='#a83b30';ctx.font='bold 40px Arial';ctx.fillText('☣',130,58);ctx.restore();
+crate(490,330,1.05);crate(570,390,.9);crate(1440,880,1);crate(1510,820,.8);barrier(500,850,160);barrier(1180,1080,180);barrel(700,250);barrel(350,970);car(1450,260)
+}
+function worldDraw(){noiseGround();decor();for(let i=0;i<120;i++){let x=rnd(i+700)*world.w,y=rnd(i+800)*world.h;ellipse(x,y,2+rnd(i+9)*5,1+rnd(i+4)*3,i%2?'#b4a184':'#292b27')}}
+function drawHud(){ctx.fillStyle='#10151ddd';ctx.fillRect(12,12,188,50);ctx.strokeStyle='#ffffff44';ctx.strokeRect(12,12,188,50);ctx.fillStyle='#fff';ctx.font='bold 17px system-ui';ctx.fillText('♥  HP: '+player.hp+'%',24,34);ctx.fillStyle='#29342c';ctx.fillRect(24,43,160,9);ctx.fillStyle='#7fce42';ctx.fillRect(24,43,160*player.hp/100,9);ctx.fillStyle='#10151ddd';ctx.fillRect(W/2-120,12,240,42);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 16px system-ui';ctx.fillText('☠  ВОЛНА 1   ·   ЗОМБИ '+zombies.length,W/2,39);ctx.textAlign='left'}
+function update(dt){let dx=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),dy=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0);if(pointer){dx=pointer.dx;dy=pointer.dy}let len=Math.hypot(dx,dy);if(len>0){dx/=len;dy/=len;player.x+=dx*190*dt;player.y+=dy*190*dt;player.phase+=dt*9;player.a=Math.atan2(dy,dx)}player.x=Math.max(40,Math.min(world.w-40,player.x));player.y=Math.max(40,Math.min(world.h-40,player.y));camX=Math.max(0,Math.min(world.w-W,player.x-W/2));camY=Math.max(0,Math.min(world.h-H,player.y-H/2));zombies.forEach(z=>{let a=Math.atan2(player.y-z.y,player.x-z.x);z.a=a;let d=Math.hypot(player.x-z.x,player.y-z.y);if(d>42){z.x+=Math.cos(a)*42*dt;z.y+=Math.sin(a)*42*dt}});fire=Math.max(0,fire-dt*5)}
+function render(){ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#20231f';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(-camX,-camY);worldDraw();const actors=[...zombies.map(z=>({y:z.y,fn:()=>zombie(z)})),{y:player.y,fn:()=>soldier(player.x,player.y,player.a)}].sort((a,b)=>a.y-b.y);actors.forEach(a=>a.fn());ctx.restore();drawHud()}
+function loop(t){let dt=Math.min((t-last)/1000||0,.033);last=t;update(dt);render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+function setPointer(e){let dx=e.clientX-W/2,dy=e.clientY-H/2,m=Math.hypot(dx,dy);if(m>35){dx/=m;dy/=m}else{dx=0;dy=0}pointer={dx,dy}}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);setPointer(e)});canvas.addEventListener('pointermove',e=>{if(e.buttons||e.pressure>0)setPointer(e)});canvas.addEventListener('pointerup',()=>pointer=null);canvas.addEventListener('pointercancel',()=>pointer=null);addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);
+})();
+</script></body></html>
