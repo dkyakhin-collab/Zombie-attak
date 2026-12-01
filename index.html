@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Нападение зомби</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #141619;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+            touch-action: none;
+        }
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #1a1d20;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 12px 14px;
+            pointer-events: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            z-index: 10;
+        }
+        .hud-panel {
+            background: rgba(15, 18, 22, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #f1f3f5;
+            padding: 7px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+        .hud-val {
+            color: #ffd43b;
+        }
+        .hud-hp {
+            color: #69db7c;
+        }
+        #orientation-btn {
+            pointer-events: auto;
+            background: rgba(33, 37, 41, 0.88);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        #orientation-btn:active {
+            transform: scale(0.96);
+        }
+        .joystick-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 50%;
+            height: 100%;
+            z-index: 5;
+            touch-action: none;
+        }
+        #left-zone { left: 0; }
+        #right-zone { right: 0; }
+
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at center, rgba(34, 42, 48, 0.96) 0%, rgba(10, 12, 14, 0.99) 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            z-index: 20;
+            pointer-events: auto;
+            text-align: center;
+            padding: 24px;
+        }
+        .overlay-screen h1 {
+            font-size: clamp(28px, 6vw, 48px);
+            margin: 0 0 10px 0;
+            color: #ff5252;
+            text-shadow: 0 4px 18px rgba(255, 82, 82, 0.45);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        .overlay-screen p {
+            font-size: clamp(14px, 3vw, 17px);
+            margin: 0 0 24px 0;
+            color: #ced4da;
+            max-width: 460px;
+            line-height: 1.45;
+        }
+        .action-btn {
+            background: linear-gradient(180deg, #ff5252 0%, #c92a2a 100%);
+            color: #fff;
+            border: none;
+            padding: 14px 42px;
+            font-size: 18px;
+            font-weight: 700;
+            border-radius: 999px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(201, 42, 42, 0.45);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .action-btn:active {
+            transform: scale(0.96);
+        }
+        .banner-msg {
+            position: absolute;
+            top: 56px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(20, 25, 30, 0.88);
+            border: 1px solid rgba(255, 212, 59, 0.5);
+            color: #ffd43b;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+            z-index: 12;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.25s;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+
+        <div id="ui-layer">
+            <div class="hud-panel">
+                <span>HP: <span id="hp-val" class="hud-hp">100</span>%</span>
+                <span>Волна: <span id="wave-val" class="hud-val">1</span></span>
+                <span>Враги: <span id="zombie-val" class="hud-val">0</span></span>
+                <span>Счёт: <span id="score-val" class="hud-val">0</span></span>
+            </div>
+            <button id="orientation-btn">Экран: АВТО</button>
+        </div>
+
+        <div id="banner-msg" class="banner-msg"></div>
+
+        <div id="left-zone" class="joystick-zone"></div>
+        <div id="right-zone" class="joystick-zone"></div>
+
+        <div id="start-screen" class="overlay-screen">
+            <h1>Нападение зомби</h1>
+            <p>Левая сторона экрана — движение под пальцем. Правая сторона — прицел и автоматический огонь. Прячься за ящиками, спаси профессора и доберись до точки эвакуации.</p>
+            <button class="action-btn" id="start-btn">Начать игру</button>
+        </div>
+
+        <div id="end-screen" class="overlay-screen" style="display: none;">
+            <h1 id="end-title">Игра окончена</h1>
+            <p id="end-desc"></p>
+            <button class="action-btn" id="restart-btn">Играть снова</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const startScreen = document.getElementById('start-screen');
+            const endScreen = document.getElementById('end-screen');
+            const endTitle = document.getElementById('end-title');
+            const endDesc = document.getElementById('end-desc');
+            const startBtn = document.getElementById('start-btn');
+            const restartBtn = document.getElementById('restart-btn');
+            const orientBtn = document.getElementById('orientation-btn');
+            const bannerMsg = document.getElementById('banner-msg');
+
+            const ORIENT_AUTO = 0;
+            const ORIENT_LANDSCAPE = 1;
+            const ORIENT_PORTRAIT = 2;
+            const MODES = ['АВТО', 'АЛЬБОМНАЯ', 'КНИЖНАЯ'];
+            let orientationMode = ORIENT_AUTO;
+
+            const WORLD_W = 1800;
+            const WORLD_H = 1800;
+
+            let viewW = 800;
+            let viewH = 600;
+            let rotateView = false;
+
+            const player = {
+                x: WORLD_W / 2,
+                y: WORLD_H / 2,
+                radius: 14,
+                maxSpeed: 1.6,
+                hp: 100,
+                maxHp: 100,
+                angle: 0,
+                facing: 1,
+                fireInterval: 11,
+                fireTimer: 0,
+                recoil: 0,
+                muzzleFlash: 0,
+                damage: 16,
+                walkPhase: 0,
+                isMoving: false
+            };
+
+            const camera = { x: 0, y: 0 };
+            let crates = [];
+            let mazeWalls = [];
+            let zombies = [];
+            let bullets = [];
+            let particles = [];
+            let bloodDecals = [];
+            let damageTexts = [];
+            let groundCracks = [];
+            let pickups = [];
+            let professor = null;
+            let extractionPoint = null;
+
+            let wave = 1;
+            let score = 0;
+            let isRunning = false;
+            let bannerTimer = 0;
+            const keys = {};
+
+            const leftStick = { active: false, startX: 0, startY: 0, curX: 0, curY: 0, normX: 0, normY: 0, id: null };
+            const rightStick = { active: false, startX: 0, startY: 0, curX: 0, curY: 0, normX: 0, normY: 0, id: null };
+
+            let audioCtx = null;
+            function initAudio() {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(function() {});
+                }
+            }
+
+            function playSound(type) {
+                if (!audioCtx) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+
+                    if (type === 'shoot') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(680, now);
+                        osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
+                        gain.gain.setValueAtTime(0.14, now);
+                        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.08);
+                        osc.start(now);
+                        osc.stop(now + 0.08);
+                    } else if (type === 'hit') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(180, now);
+                        osc.frequency.linearRampToValueAtTime(55, now + 0.07);
+                        gain.gain.setValueAtTime(0.2, now);
+                        gain.gain.linearRampToValueAtTime(0.005, now + 0.07);
+                        osc.start(now);
+                        osc.stop(now + 0.07);
+                    } else if (type === 'emerge') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(75, now);
+                        osc.frequency.linearRampToValueAtTime(140, now + 0.22);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.linearRampToValueAtTime(0.005, now + 0.22);
+                        osc.start(now);
+                        osc.stop(now + 0.22);
+                    } else if (type === 'pickup') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(520, now);
+                        osc.frequency.setValueAtTime(780, now + 0.08);
+                        gain.gain.setValueAtTime(0.2, now);
+                        gain.gain.linearRampToValueAtTime(0.005, now + 0.18);
+                        osc.start(now);
+                        osc.stop(now + 0.18);
+                    }
+                } catch (e) {}
+            }
+
+            const cache = {
+                ground: document.createElement('canvas')
+            };
+
+            function buildTextures() {
+                cache.ground.width = 512;
+                cache.ground.height = 512;
+                const gctx = cache.ground.getContext('2d');
+
+                // Rich post-apocalyptic terrain: worn asphalt/soil with grass tufts & cracks
+                gctx.fillStyle = '#333830';
+                gctx.fillRect(0, 0, 512, 512);
+
+                // Subtle organic earth & moss patches
+                for (let i = 0; i < 45; i++) {
+                    const gx = Math.random() * 512;
+                    const gy = Math.random() * 512;
+                    const rad = 18 + Math.random() * 45;
+                    const grad = gctx.createRadialGradient(gx, gy, 2, gx, gy, rad);
+                    grad.addColorStop(0, Math.random() < 0.5 ? 'rgba(62, 74, 48, 0.35)' : 'rgba(42, 40, 35, 0.35)');
+                    grad.addColorStop(1, 'rgba(51, 56, 48, 0)');
+                    gctx.fillStyle = grad;
+                    gctx.beginPath();
+                    gctx.arc(gx, gy, rad, 0, Math.PI * 2);
+                    gctx.fill();
+                }
+
+                // Fine grit & pebbles
+                for (let i = 0; i < 1200; i++) {
+                    const r = Math.random();
+                    gctx.fillStyle = r < 0.35 ? '#262a24' : (r < 0.7 ? '#3f463a' : (r < 0.9 ? '#4d4637' : '#586942'));
+                    const sz = 1.5 + Math.random() * 4.5;
+                    gctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz);
+                }
+
+                // Small grass blades
+                gctx.strokeStyle = '#536b38';
+                gctx.lineWidth = 1.5;
+                for (let i = 0; i < 70; i++) {
+                    const bx = Math.random() * 512;
+                    const by = Math.random() * 512;
+                    gctx.beginPath();
+                    gctx.moveTo(bx, by);
+                    gctx.lineTo(bx - 2, by - 5);
+                    gctx.moveTo(bx, by);
+                    gctx.lineTo(bx + 2, by - 4);
+                    gctx.stroke();
+                }
+            }
+
+            function showBanner(text) {
+                bannerMsg.textContent = text;
+                bannerMsg.style.opacity = '1';
+                bannerTimer = 180;
+            }
+
+            function resize() {
+                const w = window.innerWidth || document.documentElement.clientWidth || 800;
+                const h = window.innerHeight || document.documentElement.clientHeight || 600;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                canvas.width = Math.floor(w * dpr);
+                canvas.height = Math.floor(h * dpr);
+
+                rotateView = false;
+                if (orientationMode === ORIENT_LANDSCAPE && w < h) {
+                    rotateView = true;
+                    viewW = h;
+                    viewH = w;
+                } else if (orientationMode === ORIENT_PORTRAIT && h < w) {
+                    rotateView = true;
+                    viewW = h;
+                    viewH = w;
+                } else {
+                    viewW = w;
+                    viewH = h;
+                }
+            }
+
+            function mapTouchCoords(clientX, clientY) {
+                const w = window.innerWidth || 800;
+                const h = window.innerHeight || 600;
+                if (!rotateView) {
+                    return { x: clientX, y: clientY };
+                }
+                return { x: clientY, y: w - clientX };
+            }
+
+            orientBtn.addEventListener('click', function() {
+                orientationMode = (orientationMode + 1) % 3;
+                orientBtn.textContent = 'Экран: ' + MODES[orientationMode];
+                if (screen.orientation && screen.orientation.lock) {
+                    try {
+                        if (orientationMode === ORIENT_LANDSCAPE) screen.orientation.lock('landscape').catch(function() {});
+                        else if (orientationMode === ORIENT_PORTRAIT) screen.orientation.lock('portrait').catch(function() {});
+                        else screen.orientation.unlock();
+                    } catch (e) {}
+                }
+                resize();
+            });
+
+            window.addEventListener('resize', resize);
+
+            function bindDynamicJoystick(zoneEl, stick, isLeftSide) {
+                zoneEl.addEventListener('touchstart', function(e) {
+                    e.preventDefault();
+                    initAudio();
+                    if (stick.active) return;
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const t = e.changedTouches[i];
+                        const pt = mapTouchCoords(t.clientX, t.clientY);
+                        const matchSide = isLeftSide ? (pt.x < viewW * 0.5) : (pt.x >= viewW * 0.5);
+                        if (matchSide || !rotateView) {
+                            stick.active = true;
+                            stick.id = t.identifier;
+                            stick.startX = pt.x;
+                            stick.startY = pt.y;
+                            stick.curX = pt.x;
+                            stick.curY = pt.y;
+                            stick.normX = 0;
+                            stick.normY = 0;
+                            break;
+                        }
+                    }
+                }, { passive: false });
+            }
+
+            window.addEventListener('touchmove', function(e) {
+                if (!leftStick.active && !rightStick.active) return;
+                e.preventDefault();
+                const maxRadius = 48;
+                for (let i = 0; i < e.touches.length; i++) {
+                    const t = e.touches[i];
+                    const pt = mapTouchCoords(t.clientX, t.clientY);
+                    if (leftStick.active && t.identifier === leftStick.id) {
+                        updateStickVector(leftStick, pt.x, pt.y, maxRadius);
+                    }
+                    if (rightStick.active && t.identifier === rightStick.id) {
+                        updateStickVector(rightStick, pt.x, pt.y, maxRadius);
+                    }
+                }
+            }, { passive: false });
+
+            function updateStickVector(stick, x, y, maxR) {
+                stick.curX = x;
+                stick.curY = y;
+                const dx = x - stick.startX;
+                const dy = y - stick.startY;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 2) {
+                    stick.normX = 0;
+                    stick.normY = 0;
+                } else {
+                    const clamped = Math.min(dist, maxR);
+                    const ratio = clamped / maxR;
+                    stick.normX = (dx / dist) * ratio;
+                    stick.normY = (dy / dist) * ratio;
+                }
+            }
+
+            function releaseTouches(e) {
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const id = e.changedTouches[i].identifier;
+                    if (leftStick.active && leftStick.id === id) {
+                        leftStick.active = false;
+                        leftStick.id = null;
+                        leftStick.normX = 0;
+                        leftStick.normY = 0;
+                    }
+                    if (rightStick.active && rightStick.id === id) {
+                        rightStick.active = false;
+                        rightStick.id = null;
+                        rightStick.normX = 0;
+                        rightStick.normY = 0;
+                    }
+                }
+            }
+
+            window.addEventListener('touchend', releaseTouches);
+            window.addEventListener('touchcancel', releaseTouches);
+
+            bindDynamicJoystick(document.getElementById('left-zone'), leftStick, true);
+            bindDynamicJoystick(document.getElementById('right-zone'), rightStick, false);
+
+            window.addEventListener('keydown', function(e) { keys[e.code] = true; });
+            window.addEventListener('keyup', function(e) { keys[e.code] = false; });
+
+            function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+                const closestX = Math.max(rx, Math.min(cx, rx + rw));
+                const closestY = Math.max(ry, Math.min(cy, ry + rh));
+                const dx = cx - closestX;
+                const dy = cy - closestY;
+                return (dx * dx + dy * dy) < (cr * cr);
+            }
+
+            function isBlocked(x, y, radius) {
+                if (x - radius < 24 || x + radius > WORLD_W - 24 || y - radius < 24 || y + radius > WORLD_H - 24) {
+                    return true;
+                }
+                for (let i = 0; i < mazeWalls.length; i++) {
+                    const w = mazeWalls[i];
+                    if (circleRectCollide(x, y, radius, w.x, w.y, w.w, w.h)) return true;
+                }
+                for (let i = 0; i < crates.length; i++) {
+                    const c = crates[i];
+                    if (circleRectCollide(x, y, radius, c.x, c.y, c.size, c.size)) return true;
+                }
+                return false;
+            }
+
+            function initGame() {
+                initAudio();
+                buildTextures();
+                resize();
+
+                player.x = WORLD_W * 0.5;
+                player.y = WORLD_H * 0.5;
+                player.hp = 100;
+                player.maxHp = 100;
+                player.damage = 16;
+                player.fireInterval = 11;
+                player.angle = 0;
+                player.facing = 1;
+                player.recoil = 0;
+                player.muzzleFlash = 0;
+
+                mazeWalls = [
+                    { x: 0, y: 0, w: WORLD_W, h: 24 },
+                    { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24 },
+                    { x: 0, y: 0, w: 24, h: WORLD_H },
+                    { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H },
+                    { x: 460, y: 420, w: 240, h: 32 },
+                    { x: 460, y: 420, w: 32, h: 220 },
+                    { x: 1100, y: 420, w: 240, h: 32 },
+                    { x: 1308, y: 420, w: 32, h: 220 },
+                    { x: 460, y: 1348, w: 240, h: 32 },
+                    { x: 460, y: 1160, w: 32, h: 220 },
+                    { x: 1100, y: 1348, w: 240, h: 32 },
+                    { x: 1308, y: 1160, w: 32, h: 220 }
+                ];
+
+                crates = [];
+                for (let i = 0; i < 34; i++) {
+                    const cx = 140 + Math.random() * (WORLD_W - 320);
+                    const cy = 140 + Math.random() * (WORLD_H - 320);
+                    if (Math.hypot(cx - player.x, cy - player.y) < 150) continue;
+                    let overlap = false;
+                    for (let w of mazeWalls) {
+                        if (circleRectCollide(cx + 22, cy + 22, 34, w.x, w.y, w.w, w.h)) {
+                            overlap = true;
+                            break;
+                        }
+                    }
+                    if (!overlap) {
+                        crates.push({ x: cx, y: cy, size: 44, hp: 70, maxHp: 70 });
+                    }
+                }
+
+                professor = {
+                    x: 340,
+                    y: 340,
+                    radius: 14,
+                    rescued: false
+                };
+
+                extractionPoint = {
+                    x: WORLD_W - 180,
+                    y: WORLD_H - 180,
+                    radius: 46,
+                    active: false
+                };
+
+                zombies = [];
+                bullets = [];
+                particles = [];
+                bloodDecals = [];
+                damageTexts = [];
+                groundCracks = [];
+                pickups = [];
+                wave = 1;
+                score = 0;
+
+                spawnWave(wave);
+                showBanner('Волна 1: Зомби выбираются из-под земли!');
+
+                isRunning = true;
+                startScreen.style.display = 'none';
+                endScreen.style.display = 'none';
+                requestAnimationFrame(gameLoop);
+            }
+
+            function spawnWave(wNum) {
+                const count = 5 + wNum * 3;
+                const speedFactor = wNum === 1 ? 0.62 : Math.min(1.45, 0.72 + (wNum - 1) * 0.14);
+
+                for (let i = 0; i < count; i++) {
+                    const isBoss = (wNum >= 3 && i === count - 1);
+                    let zx = 120 + Math.random() * (WORLD_W - 240);
+                    let zy = 120 + Math.random() * (WORLD_H - 240);
+                    if (Math.hypot(zx - player.x, zy - player.y) < 220) {
+                        zx = (zx + 500) % (WORLD_W - 200) + 100;
+                    }
+
+                    const baseSpeed = isBoss ? 0.95 : (1.15 + Math.random() * 0.35);
+                    zombies.push({
+                        x: zx,
+                        y: zy,
+                        radius: isBoss ? 26 : 14,
+                        speed: baseSpeed * speedFactor,
+                        hp: isBoss ? (240 + wNum * 40) : (28 + wNum * 6),
+                        maxHp: isBoss ? (240 + wNum * 40) : (28 + wNum * 6),
+                        isBoss: isBoss,
+                        attackTimer: 0,
+                        emerging: true,
+                        emergeProgress: 0,
+                        walkPhase: Math.random() * 6,
+                        variant: Math.floor(Math.random() * 3)
+                    });
+                    groundCracks.push({ x: zx, y: zy, life: 240 });
+                }
+                playSound('emerge');
+            }
+
+            function spawnParticles(x, y, color, count) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = 1 + Math.random() * 3.5;
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        color: color,
+                        size: 2 + Math.random() * 4,
+                        life: 22
+                    });
+                }
+            }
+
+            function addBloodDecal(x, y, scale) {
+                bloodDecals.push({
+                    x: x,
+                    y: y,
+                    r: (6 + Math.random() * 8) * (scale || 1),
+                    alpha: 0.55
+                });
+                if (bloodDecals.length > 90) bloodDecals.shift();
+            }
+
+            function addDamagePopup(x, y, text, color) {
+                damageTexts.push({
+                    x: x,
+                    y: y,
+                    text: text,
+                    color: color || '#ffd43b',
+                    life: 32
+                });
+            }
+
+            function endGame(victory) {
+                isRunning = false;
+                endScreen.style.display = 'flex';
+                if (victory) {
+                    endTitle.textContent = 'Эвакуация успешна!';
+                    endTitle.style.color = '#69db7c';
+                    endDesc.textContent = 'Ты спас профессора и вырвался из зоны заражения! Итоговый счёт: ' + score;
+                } else {
+                    endTitle.textContent = 'Герой пал';
+                    endTitle.style.color = '#ff5252';
+                    endDesc.textContent = 'Волна: ' + wave + ' • Итоговый счёт: ' + score;
+                }
+            }
+
+            function update() {
+                if (!isRunning) return;
+
+                if (bannerTimer > 0) {
+                    bannerTimer--;
+                    if (bannerTimer === 0) bannerMsg.style.opacity = '0';
+                }
+
+                if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - 0.8);
+                if (player.muzzleFlash > 0) player.muzzleFlash--;
+
+                let moveX = 0;
+                let moveY = 0;
+                if (leftStick.active) {
+                    moveX = leftStick.normX;
+                    moveY = leftStick.normY;
+                } else {
+                    if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+                    if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+                    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+                    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+                    const kLen = Math.hypot(moveX, moveY);
+                    if (kLen > 1) {
+                        moveX /= kLen;
+                        moveY /= kLen;
+                    }
+                }
+
+                player.isMoving = (moveX !== 0 || moveY !== 0);
+                if (player.isMoving) {
+                    const stepX = moveX * player.maxSpeed;
+                    const stepY = moveY * player.maxSpeed;
+                    if (!isBlocked(player.x + stepX, player.y, player.radius)) {
+                        player.x += stepX;
+                    }
+                    if (!isBlocked(player.x, player.y + stepY, player.radius)) {
+                        player.y += stepY;
+                    }
+                    player.walkPhase += Math.hypot(stepX, stepY) * 0.16;
+                }
+
+                const hasRightAim = rightStick.active && Math.hypot(rightStick.normX, rightStick.normY) > 0.12;
+                if (hasRightAim) {
+                    player.angle = Math.atan2(rightStick.normY, rightStick.normX);
+                } else if (player.isMoving) {
+                    player.angle = Math.atan2(moveY, moveX);
+                }
+
+                if (Math.cos(player.angle) < -0.15) player.facing = -1;
+                else if (Math.cos(player.angle) > 0.15) player.facing = 1;
+
+                const shouldFire = hasRightAim || keys['Space'];
+                if (shouldFire) {
+                    player.fireTimer++;
+                    if (player.fireTimer >= player.fireInterval) {
+                        player.fireTimer = 0;
+                        player.recoil = 4.5;
+                        player.muzzleFlash = 2;
+                        const muzzleX = player.x + Math.cos(player.angle) * 26;
+                        const muzzleY = (player.y - 12) + Math.sin(player.angle) * 26;
+                        bullets.push({
+                            x: muzzleX,
+                            y: muzzleY,
+                            vx: Math.cos(player.angle) * 13,
+                            vy: Math.sin(player.angle) * 13,
+                            damage: player.damage,
+                            life: 44
+                        });
+                        playSound('shoot');
+                        spawnParticles(muzzleX, muzzleY, '#ffe066', 3);
+                    }
+                } else {
+                    player.fireTimer = player.fireInterval;
+                }
+
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    const b = bullets[i];
+                    b.x += b.vx;
+                    b.y += b.vy;
+                    b.life--;
+
+                    let remove = b.life <= 0;
+
+                    if (!remove) {
+                        for (let w of mazeWalls) {
+                            if (b.x > w.x && b.x < w.x + w.w && b.y > w.y - 16 && b.y < w.y + w.h) {
+                                remove = true;
+                                spawnParticles(b.x, b.y, '#adb5bd', 4);
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!remove) {
+                        for (let c of crates) {
+                            if (b.x > c.x && b.x < c.x + c.size && b.y > c.y - 14 && b.y < c.y + c.size) {
+                                remove = true;
+                                c.hp -= b.damage;
+                                spawnParticles(b.x, b.y, '#d9822b', 5);
+                                if (c.hp <= 0) {
+                                    spawnParticles(c.x + 22, c.y + 22, '#b07742', 14);
+                                    if (Math.random() < 0.45) {
+                                        pickups.push({
+                                            x: c.x + 22,
+                                            y: c.y + 22,
+                                            type: Math.random() < 0.5 ? 'heal' : 'upgrade'
+                                        });
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!remove) {
+                        for (let z of zombies) {
+                            const hitY = z.y - (z.isBoss ? 18 : 10);
+                            if (!z.emerging && Math.hypot(b.x - z.x, b.y - hitY) < z.radius + 7) {
+                                remove = true;
+                                z.hp -= b.damage;
+                                playSound('hit');
+                                addDamagePopup(z.x, z.y - (z.isBoss ? 52 : 36), 'Bam!', '#ffd43b');
+                                spawnParticles(b.x, b.y, z.isBoss ? '#ff6b6b' : '#69db7c', 6);
+                                break;
+                            }
+                        }
+                    }
+
+                    if (remove) bullets.splice(i, 1);
+                }
+
+                crates = crates.filter(function(c) { return c.hp > 0; });
+
+                for (let i = pickups.length - 1; i >= 0; i--) {
+                    const p = pickups[i];
+                    if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + 16) {
+                        playSound('pickup');
+                        if (p.type === 'heal') {
+                            player.hp = Math.min(player.maxHp, player.hp + 30);
+                            addDamagePopup(player.x, player.y - 42, '+30 HP', '#69db7c');
+                        } else {
+                            player.damage += 4;
+                            player.fireInterval = Math.max(6, player.fireInterval - 1);
+                            addDamagePopup(player.x, player.y - 42, 'УРОН +', '#4dabf7');
+                        }
+                        pickups.splice(i, 1);
+                    }
+                }
+
+                for (let i = groundCracks.length - 1; i >= 0; i--) {
+                    groundCracks[i].life--;
+                    if (groundCracks[i].life <= 0) groundCracks.splice(i, 1);
+                }
+
+                for (let i = zombies.length - 1; i >= 0; i--) {
+                    const z = zombies[i];
+                    if (z.emerging) {
+                        z.emergeProgress += 0.016;
+                        if (Math.random() < 0.25) {
+                            spawnParticles(z.x, z.y, '#5c4b37', 1);
+                        }
+                        if (z.emergeProgress >= 1) {
+                            z.emerging = false;
+                        }
+                        continue;
+                    }
+
+                    const ang = Math.atan2(player.y - z.y, player.x - z.x);
+                    const vx = Math.cos(ang) * z.speed;
+                    const vy = Math.sin(ang) * z.speed;
+
+                    if (!isBlocked(z.x + vx, z.y, z.radius)) z.x += vx;
+                    if (!isBlocked(z.x, z.y + vy, z.radius)) z.y += vy;
+                    z.walkPhase += z.speed * 0.16;
+
+                    z.attackTimer++;
+                    if (z.attackTimer >= 48 && Math.hypot(player.x - z.x, player.y - z.y) < player.radius + z.radius + 4) {
+                        z.attackTimer = 0;
+                        const dmg = z.isBoss ? 22 : 9;
+                        player.hp -= dmg;
+                        playSound('hit');
+                        spawnParticles(player.x, player.y - 12, '#ff5252', 10);
+                        addDamagePopup(player.x, player.y - 38, '-' + dmg, '#ff5252');
+                        if (player.hp <= 0) {
+                            endGame(false);
+                            return;
+                        }
+                    }
+
+                    if (z.hp <= 0) {
+                        score += z.isBoss ? 250 : 25;
+                        addBloodDecal(z.x, z.y, z.isBoss ? 1.8 : 1);
+                        spawnParticles(z.x, z.y - 12, z.isBoss ? '#c92a2a' : '#2b8a3e', z.isBoss ? 26 : 14);
+                        zombies.splice(i, 1);
+                    }
+                }
+
+                if (zombies.length === 0) {
+                    wave++;
+                    spawnWave(wave);
+                    showBanner('Волна ' + wave + '!');
+                    if (wave >= 3 && !extractionPoint.active) {
+                        extractionPoint.active = true;
+                        showBanner('Точка эвакуации открыта в правом нижнем углу!');
+                    }
+                }
+
+                if (professor && !professor.rescued) {
+                    if (Math.hypot(player.x - professor.x, player.y - professor.y) < player.radius + professor.radius + 16) {
+                        professor.rescued = true;
+                        player.maxHp = 130;
+                        player.hp = 130;
+                        score += 200;
+                        playSound('pickup');
+                        extractionPoint.active = true;
+                        showBanner('Профессор спасён! Иди в зону ЭВАКУАЦИИ!');
+                    }
+                }
+
+                if (extractionPoint.active && Math.hypot(player.x - extractionPoint.x, player.y - extractionPoint.y) < extractionPoint.radius) {
+                    score += 500;
+                    endGame(true);
+                    return;
+                }
+
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life--;
+                    if (p.life <= 0) particles.splice(i, 1);
+                }
+
+                for (let i = damageTexts.length - 1; i >= 0; i--) {
+                    const dt = damageTexts[i];
+                    dt.y -= 0.85;
+                    dt.life--;
+                    if (dt.life <= 0) damageTexts.splice(i, 1);
+                }
+
+                const targetCamX = player.x - viewW * 0.5;
+                const targetCamY = player.y - viewH * 0.5;
+                camera.x += (targetCamX - camera.x) * 0.14;
+                camera.y += (targetCamY - camera.y) * 0.14;
+                camera.x = Math.max(0, Math.min(Math.max(0, WORLD_W - viewW), camera.x));
+                camera.y = Math.max(0, Math.min(Math.max(0, WORLD_H - viewH), camera.y));
+
+                document.getElementById('hp-val').textContent = Math.max(0, Math.ceil(player.hp));
+                document.getElementById('wave-val').textContent = wave;
+                document.getElementById('zombie-val').textContent = zombies.length;
+                document.getElementById('score-val').textContent = score;
+            }
+
+            // 2.5D Isometric-style full-body soldier (Last Extract style)
+            function drawHero(x, y, angle, phase) {
+                ctx.save();
+                ctx.translate(x, y);
+
+                // Ground contact shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                ctx.beginPath();
+                ctx.ellipse(0, 2, 15, 7.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                const bob = player.isMoving ? Math.abs(Math.sin(phase)) * 2.5 : 0;
+                const legSwing = player.isMoving ? Math.sin(phase) * 5 : 0;
+
+                ctx.save();
+                ctx.scale(player.facing, 1);
+
+                // Backpack behind torso
+                ctx.fillStyle = '#4d4134';
+                ctx.beginPath();
+                ctx.roundRect(-13, -24 - bob, 9, 15, 3);
+                ctx.fill();
+                ctx.strokeStyle = '#262019';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Left & Right Legs + Boots
+                ctx.fillStyle = '#2f3628';
+                ctx.fillRect(-5 - legSwing * 0.7, -11, 5, 11);
+                ctx.fillRect(1 + legSwing * 0.7, -11, 5, 11);
+                // Boots
+                ctx.fillStyle = '#181a17';
+                ctx.fillRect(-5 - legSwing * 0.7, -2, 6, 3.5);
+                ctx.fillRect(1 + legSwing * 0.7, -2, 6, 3.5);
+
+                // Torso & Olive Tactical Vest
+                ctx.fillStyle = '#53682e';
+                ctx.beginPath();
+                ctx.roundRect(-8, -26 - bob, 16, 17, 4);
+                ctx.fill();
+                ctx.strokeStyle = '#2b3617';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Vest pouches & shoulder pads
+                ctx.fillStyle = '#3b4a20';
+                ctx.fillRect(-5, -21 - bob, 10, 8);
+                ctx.fillStyle = '#657d39';
+                ctx.fillRect(-6, -24 - bob, 4, 5);
+                ctx.fillRect(2, -24 - bob, 4, 5);
+
+                // Head
+                ctx.fillStyle = '#ebba94';
+                ctx.beginPath();
+                ctx.arc(1, -32 - bob, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#8c6242';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Eye
+                ctx.fillStyle = '#1f2326';
+                ctx.fillRect(4, -33.5 - bob, 2.2, 2.2);
+
+                // Olive Patrol Cap with Visor
+                ctx.fillStyle = '#3c5227';
+                ctx.beginPath();
+                ctx.arc(0, -34.5 - bob, 7.8, Math.PI, 0);
+                ctx.fill();
+                ctx.fillRect(-7.5, -35.5 - bob, 15, 3.5);
+                // Visor
+                ctx.fillStyle = '#273619';
+                ctx.beginPath();
+                ctx.moveTo(4, -34.5 - bob);
+                ctx.lineTo(13, -32.5 - bob);
+                ctx.lineTo(4, -31.5 - bob);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+
+                // Rifle rotated towards aim angle
+                ctx.save();
+                ctx.translate(0, -16 - bob);
+                ctx.rotate(angle);
+                if (player.facing === -1) ctx.scale(1, -1);
+
+                const rx = -player.recoil;
+                // Stock & receiver
+                ctx.fillStyle = '#1e2226';
+                ctx.fillRect(rx - 6, -2.5, 28, 5);
+                // Handguard
+                ctx.fillStyle = '#3f464e';
+                ctx.fillRect(rx + 6, -3, 10, 6);
+                // Magazine
+                ctx.fillStyle = '#141619';
+                ctx.fillRect(rx + 3, 2, 4, 6);
+                // Hands holding rifle
+                ctx.fillStyle = '#ebba94';
+                ctx.beginPath();
+                ctx.arc(rx + 2, 1, 3, 0, Math.PI * 2);
+                ctx.arc(rx + 12, 1, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (player.muzzleFlash > 0) {
+                    ctx.fillStyle = '#fff3bf';
+                    ctx.beginPath();
+                    ctx.moveTo(rx + 23, 0);
+                    ctx.lineTo(rx + 35, -6);
+                    ctx.lineTo(rx + 31, 0);
+                    ctx.lineTo(rx + 35, 6);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+
+                ctx.restore();
+            }
+
+            // 2.5D Isometric-style full-body Zombies & Butcher Boss
+            function drawZombie(z) {
+                ctx.save();
+                ctx.translate(z.x, z.y);
+
+                if (z.emerging) {
+                    const s = Math.max(0.15, z.emergeProgress);
+                    ctx.scale(s, s);
+                    ctx.globalAlpha = s;
+                }
+
+                const facing = (player.x < z.x) ? -1 : 1;
+                const bob = Math.abs(Math.sin(z.walkPhase)) * 2.5;
+                const legSwing = Math.sin(z.walkPhase) * 4.5;
+
+                // Shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                ctx.beginPath();
+                ctx.ellipse(0, 2, z.radius * 1.05, z.radius * 0.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.scale(facing, 1);
+
+                if (z.isBoss) {
+                    // Massive Butcher Boss with twin tanks, bloodied white coat & circular saw
+                    // Twin pressurized tanks on back
+                    ctx.fillStyle = '#747c85';
+                    ctx.beginPath();
+                    ctx.roundRect(-22, -44 - bob, 8, 24, 3);
+                    ctx.roundRect(-16, -42 - bob, 8, 24, 3);
+                    ctx.fill();
+                    ctx.strokeStyle = '#2b3036';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // Thick legs
+                    ctx.fillStyle = '#2b3036';
+                    ctx.fillRect(-11 - legSwing * 0.6, -15, 9, 15);
+                    ctx.fillRect(3 + legSwing * 0.6, -15, 9, 15);
+
+                    // Broad body in bloodied white butcher coat
+                    ctx.fillStyle = '#e9ecef';
+                    ctx.beginPath();
+                    ctx.roundRect(-17, -46 - bob, 34, 33, 8);
+                    ctx.fill();
+                    ctx.strokeStyle = '#868e96';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // Heavy blood apron & splatters
+                    ctx.fillStyle = '#b51c1c';
+                    ctx.fillRect(-10, -40 - bob, 22, 26);
+                    ctx.beginPath();
+                    ctx.arc(8, -32 - bob, 6, 0, Math.PI * 2);
+                    ctx.arc(-6, -22 - bob, 5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Monster head
+                    ctx.fillStyle = '#6ba34e';
+                    ctx.beginPath();
+                    ctx.arc(3, -53 - bob, 12, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#375c24';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // Glowing red eyes
+                    ctx.fillStyle = '#ff2a2a';
+                    ctx.fillRect(8, -56 - bob, 3.5, 3.5);
+
+                    // Circular saw arm
+                    ctx.fillStyle = '#343a40';
+                    ctx.fillRect(8, -28 - bob, 22, 8);
+
+                    const sawRot = Date.now() * 0.028;
+                    ctx.save();
+                    ctx.translate(32, -24 - bob);
+                    ctx.rotate(sawRot);
+                    ctx.fillStyle = '#dee2e6';
+                    ctx.beginPath();
+                    const teeth = 12;
+                    for (let t = 0; t < teeth * 2; t++) {
+                        const rad = (t % 2 === 0) ? 13 : 9;
+                        const a = (t / (teeth * 2)) * Math.PI * 2;
+                        if (t === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#b51c1c';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                } else {
+                    // Regular full-body zombie
+                    const shirtColors = ['#3d444d', '#4f463c', '#364954'];
+                    const shirtColor = shirtColors[z.variant % shirtColors.length];
+
+                    // Legs
+                    ctx.fillStyle = '#25292e';
+                    ctx.fillRect(-5 - legSwing * 0.7, -10, 4.5, 10);
+                    ctx.fillRect(1 + legSwing * 0.7, -10, 4.5, 10);
+
+                    // Hunched torso
+                    ctx.fillStyle = shirtColor;
+                    ctx.beginPath();
+                    ctx.roundRect(-7, -25 - bob, 14, 16, 4);
+                    ctx.fill();
+
+                    // Blood stain on shirt
+                    ctx.fillStyle = '#9e2626';
+                    ctx.beginPath();
+                    ctx.arc(2, -19 - bob, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Outstretched zombie arms
+                    const reach = Math.sin(z.walkPhase) * 2;
+                    ctx.fillStyle = '#62b354';
+                    ctx.fillRect(4, -22 - bob + reach, 13, 4);
+                    ctx.fillRect(3, -18 - bob - reach, 12, 3.8);
+
+                    // Zombie head
+                    ctx.fillStyle = '#6ed47d';
+                    ctx.beginPath();
+                    ctx.arc(2, -31 - bob, 7.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#36753f';
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+
+                    // Dark hollow eye
+                    ctx.fillStyle = '#18241a';
+                    ctx.fillRect(5, -32.5 - bob, 2.5, 2.5);
+                }
+
+                ctx.restore();
+
+                // HP bar above head
+                if (!z.emerging && z.hp < z.maxHp) {
+                    const barW = z.radius * 2;
+                    const barY = z.isBoss ? -72 : -44;
+                    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+                    ctx.fillRect(-z.radius, barY, barW, 4.5);
+                    ctx.fillStyle = z.isBoss ? '#ff6b6b' : '#51cf66';
+                    ctx.fillRect(-z.radius, barY, barW * Math.max(0, z.hp / z.maxHp), 4.5);
+                }
+
+                ctx.restore();
+            }
+
+            // 2.5D Wooden supply crate with top face & front face
+            function drawCrate25D(c) {
+                const s = c.size;
+                const h = 14; // 2.5D extrusion height
+
+                // Ground shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                ctx.fillRect(c.x + 5, c.y + 6, s, s);
+
+                // Front vertical wall of crate
+                ctx.fillStyle = '#6b401b';
+                ctx.fillRect(c.x, c.y + s - h, s, h);
+                ctx.strokeStyle = '#3b220c';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(c.x, c.y + s - h, s, h);
+
+                // Top lid of crate (shifted up by h)
+                const topY = c.y - h;
+                ctx.fillStyle = '#9e6430';
+                ctx.fillRect(c.x, topY, s, s - h);
+
+                // Wood slats on top
+                ctx.fillStyle = '#b5763c';
+                ctx.fillRect(c.x + 3, topY + 3, s - 6, 8);
+                ctx.fillRect(c.x + 3, topY + 14, s - 6, 8);
+                ctx.fillRect(c.x + 3, topY + 25, s - 6, 3);
+
+                // Diagonal brace & metal corners
+                ctx.strokeStyle = '#5c3614';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(c.x + 1, topY + 1, s - 2, s - h - 2);
+                ctx.beginPath();
+                ctx.moveTo(c.x + 4, topY + 4);
+                ctx.lineTo(c.x + s - 4, topY + s - h - 4);
+                ctx.stroke();
+
+                // Metal corners
+                ctx.fillStyle = '#2c3138';
+                ctx.fillRect(c.x, topY, 7, 7);
+                ctx.fillRect(c.x + s - 7, topY, 7, 7);
+                ctx.fillRect(c.x, topY + s - h - 7, 7, 7);
+                ctx.fillRect(c.x + s - 7, topY + s - h - 7, 7, 7);
+
+                if (c.hp < c.maxHp) {
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+                    ctx.fillRect(c.x, topY - 7, s, 4);
+                    ctx.fillStyle = '#ffd43b';
+                    ctx.fillRect(c.x, topY - 7, s * (c.hp / c.maxHp), 4);
+                }
+            }
+
+            // 2.5D Concrete barrier wall with top cap & front face
+            function drawWall25D(w) {
+                const wallH = 18;
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+                ctx.fillRect(w.x + 5, w.y + 6, w.w, w.h);
+
+                // Front concrete face
+                ctx.fillStyle = '#495057';
+                ctx.fillRect(w.x, w.y - wallH, w.w, w.h + wallH);
+
+                // Top cap face
+                ctx.fillStyle = '#78828c';
+                ctx.fillRect(w.x, w.y - wallH, w.w, w.h);
+
+                // Highlight edge
+                ctx.strokeStyle = '#adb5bd';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(w.x + 0.75, w.y - wallH + 0.75, Math.max(0, w.w - 1.5), Math.max(0, w.h - 1.5));
+            }
+
+            function render() {
+                const dpr = canvas.width / (window.innerWidth || 800);
+                ctx.save();
+                ctx.scale(dpr, dpr);
+
+                if (rotateView) {
+                    const w = window.innerWidth || 800;
+                    ctx.translate(w, 0);
+                    ctx.rotate(Math.PI / 2);
+                }
+
+                ctx.clearRect(0, 0, viewW, viewH);
+
+                ctx.save();
+                ctx.translate(-camera.x, -camera.y);
+
+                const pat = ctx.createPattern(cache.ground, 'repeat');
+                ctx.fillStyle = pat;
+                ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+                // Blood decals on ground
+                for (let bd of bloodDecals) {
+                    ctx.fillStyle = 'rgba(138, 24, 24, ' + bd.alpha + ')';
+                    ctx.beginPath();
+                    ctx.ellipse(bd.x, bd.y, bd.r, bd.r * 0.65, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Ground emergence craters
+                for (let gc of groundCracks) {
+                    ctx.save();
+                    ctx.translate(gc.x, gc.y);
+                    ctx.fillStyle = 'rgba(24, 19, 14, 0.65)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#1a1510';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Extraction zone
+                if (extractionPoint && extractionPoint.active) {
+                    const pulse = 4 * Math.sin(Date.now() / 180);
+                    ctx.fillStyle = 'rgba(81, 207, 102, 0.22)';
+                    ctx.beginPath();
+                    ctx.ellipse(extractionPoint.x, extractionPoint.y, extractionPoint.radius + pulse, (extractionPoint.radius + pulse) * 0.7, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#51cf66';
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 12px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('ЭВАКУАЦИЯ', extractionPoint.x, extractionPoint.y - extractionPoint.radius * 0.7 - 8);
+                }
+
+                // Pickups
+                for (let p of pickups) {
+                    const floatY = Math.sin(Date.now() / 220) * 3;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                    ctx.beginPath();
+                    ctx.ellipse(p.x, p.y + 4, 11, 5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y - 6 + floatY);
+                    ctx.fillStyle = p.type === 'heal' ? '#51cf66' : '#339af0';
+                    ctx.fillRect(-10, -10, 20, 20);
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-10, -10, 20, 20);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 13px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(p.type === 'heal' ? '+' : '★', 0, 5);
+                    ctx.restore();
+                }
+
+                // Depth-sort all 2.5D objects by Y coordinate so characters walk behind/in front of walls & crates naturally!
+                const renderList = [];
+
+                for (let c of crates) {
+                    renderList.push({ y: c.y + c.size, type: 'crate', obj: c });
+                }
+                for (let w of mazeWalls) {
+                    renderList.push({ y: w.y + w.h, type: 'wall', obj: w });
+                }
+                for (let z of zombies) {
+                    renderList.push({ y: z.y, type: 'zombie', obj: z });
+                }
+                if (professor && !professor.rescued) {
+                    renderList.push({ y: professor.y, type: 'prof', obj: professor });
+                }
+                renderList.push({ y: player.y, type: 'player', obj: player });
+
+                renderList.sort(function(a, b) { return a.y - b.y; });
+
+                for (let item of renderList) {
+                    if (item.type === 'crate') {
+                        drawCrate25D(item.obj);
+                    } else if (item.type === 'wall') {
+                        drawWall25D(item.obj);
+                    } else if (item.type === 'zombie') {
+                        drawZombie(item.obj);
+                    } else if (item.type === 'player') {
+                        drawHero(player.x, player.y, player.angle, player.walkPhase);
+                    } else if (item.type === 'prof') {
+                        const pr = item.obj;
+                        ctx.save();
+                        ctx.translate(pr.x, pr.y);
+                        ctx.fillStyle = 'rgba(255, 212, 59, 0.25)';
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, 22, 12, 0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // White lab coat body
+                        ctx.fillStyle = '#f8f9fa';
+                        ctx.beginPath();
+                        ctx.roundRect(-7, -25, 14, 22, 4);
+                        ctx.fill();
+                        ctx.strokeStyle = '#adb5bd';
+                        ctx.lineWidth = 1;
+                        ctx.stroke();
+
+                        // Head & grey hair
+                        ctx.fillStyle = '#f1c29b';
+                        ctx.beginPath();
+                        ctx.arc(0, -31, 7, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#dee2e6';
+                        ctx.beginPath();
+                        ctx.arc(0, -33, 7.2, Math.PI, 0);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#ffd43b';
+                        ctx.font = 'bold 11px sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('ПРОФЕССОР', 0, -44);
+                        ctx.restore();
+                    }
+                }
+
+                // Bullets
+                for (let b of bullets) {
+                    ctx.fillStyle = '#ffe066';
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, 3.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Particles
+                for (let p of particles) {
+                    ctx.globalAlpha = Math.max(0, p.life / 22);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+                }
+                ctx.globalAlpha = 1;
+
+                // Floating damage text
+                for (let dt of damageTexts) {
+                    ctx.globalAlpha = Math.max(0, dt.life / 32);
+                    ctx.fillStyle = dt.color;
+                    ctx.font = 'bold 15px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(dt.text, dt.x, dt.y);
+                }
+                ctx.globalAlpha = 1;
+
+                ctx.restore();
+
+                // Subtle atmospheric vignette
+                const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, viewW * 0.32, viewW * 0.5, viewH * 0.5, viewW * 0.72);
+                vig.addColorStop(0, 'rgba(0,0,0,0)');
+                vig.addColorStop(1, 'rgba(0,0,0,0.38)');
+                ctx.fillStyle = vig;
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                drawFloatingStick(leftStick);
+                drawFloatingStick(rightStick);
+
+                ctx.restore();
+            }
+
+            function drawFloatingStick(stick) {
+                if (!stick.active) return;
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(stick.startX, stick.startY, 48, 0, Math.PI * 2);
+                ctx.stroke();
+
+                const knobX = stick.startX + stick.normX * 48;
+                const knobY = stick.startY + stick.normY * 48;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+                ctx.beginPath();
+                ctx.arc(knobX, knobY, 18, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            function gameLoop() {
+                update();
+                render();
+                if (isRunning) {
+                    requestAnimationFrame(gameLoop);
+                }
+            }
+
+            startBtn.addEventListener('click', initGame);
+            restartBtn.addEventListener('click', initGame);
+
+            if (document.readyState === 'complete') {
+                resize();
+            } else {
+                window.addEventListener('load', resize);
+            }
+        })();
+    </script>
+</body>
+</html>
