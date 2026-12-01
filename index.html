@@ -379,19 +379,10 @@
                 canvas.width = Math.floor(w * dpr);
                 canvas.height = Math.floor(h * dpr);
 
+                // Orientation switching was removed; use the device's natural viewport.
                 rotateView = false;
-                if (orientationMode === ORIENT_LANDSCAPE && w < h) {
-                    rotateView = true;
-                    viewW = h;
-                    viewH = w;
-                } else if (orientationMode === ORIENT_PORTRAIT && h < w) {
-                    rotateView = true;
-                    viewW = h;
-                    viewH = w;
-                } else {
-                    viewW = w;
-                    viewH = h;
-                }
+                viewW = w;
+                viewH = h;
             }
 
             function mapTouchCoords(clientX, clientY) {
