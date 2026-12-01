@@ -53,6 +53,7 @@
             z-index: 10;
         }
         .hud-panel {
+            pointer-events: auto;
             background: rgba(15, 18, 22, 0.78);
             border: 1px solid rgba(255, 255, 255, 0.16);
             color: #f1f3f5;
@@ -539,8 +540,9 @@
                         moved = true;
                     }
                 }
-                if (moved) e.preventDefault();
-            }, { passive: false });
+                // touch-action: none on the page and joystick zones already disables browser gestures.
+                // Do not cancel the whole event: another finger may be pressing a UI button.
+            }, { passive: true });
 
             function updateStickVector(stick, x, y, maxR) {
                 stick.curX = x;
