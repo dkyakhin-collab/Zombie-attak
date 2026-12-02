@@ -497,8 +497,7 @@
                         g.strokeStyle = INK;
                         g.lineWidth = 2.1;
                         g.beginPath();
-                        g.roundRect(-11, 0, 22, 25, [7, 7, 4, 4]);                        g.fill();
-                        g.stroke();
+                        g.roundRect(-11, 0, 22, 25, [7, 7, 4, 4]);                        g.fill();                        g.stroke();
 
                         // Тёмно-оливковый тактический бронежилет
                         g.fillStyle = '#2c3327';
@@ -997,8 +996,7 @@
                 const patches = [
                     'rgba(84, 83, 47, 0.45)',
                     'rgba(110, 107, 62, 0.35)',                    'rgba(68, 67, 38, 0.4)'
-                ];
-                for (let i = 0; i < 30; i++) {
+                ];                for (let i = 0; i < 30; i++) {
                     const px = Math.random() * 512;
                     const py = Math.random() * 512;
                     const rad = 28 + Math.random() * 50;
@@ -1372,118 +1370,56 @@
                 return false;
             }
 
-            // Физическая коррекция: выталкивание из препятствий и разделение персонажей.
-            function pushCircleOutOfRect(entity, rx, ry, rw, rh) {
-                const closestX = Math.max(rx, Math.min(entity.x, rx + rw));
-                const closestY = Math.max(ry, Math.min(entity.y, ry + rh));
-                const dx = entity.x - closestX;
-                const dy = entity.y - closestY;
-                const distSq = dx * dx + dy * dy;
-                const radiusSq = entity.radius * entity.radius;
+            // Проверяем, можно ли зомби занять позицию, не заходя в препятствия
+            // и не пересекаясь с игроком или другими активными зомби.
+            function canZombieMoveTo(z, x, y) {
+                if (isBlocked(x, y, z.radius)) return false;
 
-                if (distSq >= radiusSq) return false;
+                const playerDist = Math.hypot(x - player.x, y - player.y);
+                const playerMin = z.radius + player.radius + 2;
+                const oldPlayerDist = Math.hypot(z.x - player.x, z.y - player.y);
+                if (playerDist < playerMin && playerDist <= oldPlayerDist) return false;
 
-                if (distSq > 0.000001) {
-                    const dist = Math.sqrt(distSq);
-                    const overlap = entity.radius - dist + 0.01;
-                    entity.x += (dx / dist) * overlap;
-                    entity.y += (dy / dist) * overlap;
-                    return true;
-                }
-
-                // Центр круга внутри прямоугольника или точно на его границе.
-                const distances = [
-                    { value: Math.abs(entity.x - rx), x: rx - entity.radius - 0.01, y: entity.y },
-                    { value: Math.abs(rx + rw - entity.x), x: rx + rw + entity.radius + 0.01, y: entity.y },
-                    { value: Math.abs(entity.y - ry), x: entity.x, y: ry - entity.radius - 0.01 },
-                    { value: Math.abs(ry + rh - entity.y), x: entity.x, y: ry + rh + entity.radius + 0.01 }
-                ];
-                distances.sort(function(a, b) { return a.value - b.value; });
-                entity.x = distances[0].x;
-                entity.y = distances[0].y;
-                return true;
-            }
-
-            function pushEntityOutOfWorld(entity) {
-                const minX = 24 + entity.radius;
-                const maxX = WORLD_W - 24 - entity.radius;
-                const minY = 24 + entity.radius;
-                const maxY = WORLD_H - 24 - entity.radius;
-                entity.x = Math.max(minX, Math.min(maxX, entity.x));
-                entity.y = Math.max(minY, Math.min(maxY, entity.y));
-            }
-
-            function resolveEntityObstacles(entity) {
-                // Несколько проходов нужны, если стены или ящики стоят вплотную.
-                for (let pass = 0; pass < 4; pass++) {
-                    pushEntityOutOfWorld(entity);
-                    for (let i = 0; i < mazeWalls.length; i++) {
-                        const w = mazeWalls[i];
-                        pushCircleOutOfRect(entity, w.x, w.y, w.w, w.h);
-                    }
-                    for (let i = 0; i < crates.length; i++) {
-                        const c = crates[i];
-                        pushCircleOutOfRect(entity, c.x, c.y, c.size, c.size);
-                    }
-                }
-                pushEntityOutOfWorld(entity);
-            }
-
-            function separateEntities(a, b, moveA, moveB, padding) {
-                let dx = b.x - a.x;
-                let dy = b.y - a.y;
-                let dist = Math.hypot(dx, dy);
-                const minDist = a.radius + b.radius + (padding || 1.5);
-
-                if (dist >= minDist) return false;
-                if (dist < 0.0001) {
-                    dx = 1;
-                    dy = 0;
-                    dist = 1;
-                }
-
-                const overlap = minDist - dist + 0.01;
-                const totalMove = moveA + moveB;
-                if (totalMove <= 0) return false;
-
-                const nx = dx / dist;
-                const ny = dy / dist;
-                a.x -= nx * overlap * (moveA / totalMove);
-                a.y -= ny * overlap * (moveA / totalMove);
-                b.x += nx * overlap * (moveB / totalMove);
-                b.y += ny * overlap * (moveB / totalMove);
-                return true;
-            }
-
-            function resolveWorldCollisions() {
-                resolveEntityObstacles(player);
                 for (let i = 0; i < zombies.length; i++) {
-                    if (!zombies[i].emerging) resolveEntityObstacles(zombies[i]);
+                    const other = zombies[i];
+                    if (other === z || other.emerging) continue;
+                    const minDist = z.radius + other.radius + 2;
+                    const dist = Math.hypot(x - other.x, y - other.y);
+                    const oldDist = Math.hypot(z.x - other.x, z.y - other.y);
+                    // Если зомби уже пересекаются, разрешаем только движение на выход.
+                    if (dist < minDist && dist <= oldDist) return false;
                 }
-
-                // Чередуем разделение персонажей и коррекцию препятствий.
-                for (let pass = 0; pass < 6; pass++) {
-                    for (let i = 0; i < zombies.length; i++) {
-                        const a = zombies[i];
-                        if (a.emerging) continue;
-
-                        for (let j = i + 1; j < zombies.length; j++) {
-                            const b = zombies[j];
-                            if (b.emerging) continue;
-                            separateEntities(a, b, 0.5, 0.5, 1.5);
-                        }
-
-                        // Игрок остаётся на месте, зомби отталкивается от него.
-                        separateEntities(a, player, 1, 0, 1.5);
-                    }
-
-                    resolveEntityObstacles(player);
-                    for (let i = 0; i < zombies.length; i++) {
-                        if (!zombies[i].emerging) resolveEntityObstacles(zombies[i]);
-                    }
-                }
+                return true;
             }
 
+            function isValidZombieSpawn(x, y, radius) {
+                if (isBlocked(x, y, radius)) return false;
+                if (Math.hypot(x - player.x, y - player.y) < 220 + radius + player.radius) return false;
+                if (professor && !professor.rescued &&
+                    Math.hypot(x - professor.x, y - professor.y) < radius + professor.radius + 24) return false;
+
+                for (let i = 0; i < zombies.length; i++) {
+                    const other = zombies[i];
+                    if (Math.hypot(x - other.x, y - other.y) < radius + other.radius + 12) return false;
+                }
+                return true;
+            }
+
+            function findZombieSpawn(radius) {
+                for (let attempt = 0; attempt < 180; attempt++) {
+                    const x = 120 + Math.random() * (WORLD_W - 240);
+                    const y = 120 + Math.random() * (WORLD_H - 240);
+                    if (isValidZombieSpawn(x, y, radius)) return { x, y };
+                }
+
+                // Запасной поиск по сетке, если случайные точки не подошли.
+                for (let y = 100; y < WORLD_H - 100; y += 48) {
+                    for (let x = 100; x < WORLD_W - 100; x += 48) {
+                        if (isValidZombieSpawn(x, y, radius)) return { x, y };
+                    }
+                }
+                return null;
+            }
             function initGame() {
                 initAudio();
                 buildTextures();
@@ -1497,8 +1433,7 @@
                 player.fireInterval = 11;
                 player.angle = 0;
                 player.facing = 1;
-                player.recoil = 0;
-                player.muzzleFlash = 0;
+                player.recoil = 0;                player.muzzleFlash = 0;
 
                 mazeWalls = [
                     { x: 0, y: 0, w: WORLD_W, h: 24 },
@@ -1572,11 +1507,11 @@
 
                 for (let i = 0; i < count; i++) {
                     const isBoss = (wNum >= 3 && i === count - 1);
-                    let zx = 120 + Math.random() * (WORLD_W - 240);
-                    let zy = 120 + Math.random() * (WORLD_H - 240);
-                    if (Math.hypot(zx - player.x, zy - player.y) < 220) {
-                        zx = (zx + 500) % (WORLD_W - 200) + 100;
-                    }
+                    const radius = isBoss ? 26 : 14;
+                    const spawn = findZombieSpawn(radius);
+                    if (!spawn) continue;
+                    const zx = spawn.x;
+                    const zy = spawn.y;
 
                     const baseSpeed = isBoss ? 0.95 : (1.15 + Math.random() * 0.35);
                     zombies.push({
@@ -1843,8 +1778,10 @@
                     const vx = Math.cos(ang) * z.speed;
                     const vy = Math.sin(ang) * z.speed;
 
-                    if (!isBlocked(z.x + vx, z.y, z.radius)) z.x += vx;
-                    if (!isBlocked(z.x, z.y + vy, z.radius)) z.y += vy;
+                    // Двигаемся по осям отдельно, каждый раз проверяя героя,
+                    // других зомби, стены и ящики. Это не даёт проходить сквозь них.
+                    if (canZombieMoveTo(z, z.x + vx, z.y)) z.x += vx;
+                    if (canZombieMoveTo(z, z.x, z.y + vy)) z.y += vy;
                     z.walkPhase += z.speed * 0.22;
 
                     z.attackTimer++;
@@ -1997,8 +1934,7 @@
 
                 // Ствол, мушка и пламегаситель
                 ctx.fillStyle = '#181a19';
-                ctx.fillRect(rx + 20, -1.1, 7.5, 2);
-                ctx.beginPath();
+                ctx.fillRect(rx + 20, -1.1, 7.5, 2);                ctx.beginPath();
                 ctx.moveTo(rx + 21.5, -1.1);
                 ctx.lineTo(rx + 22.8, -4.2);
                 ctx.lineTo(rx + 24, -1.1);
