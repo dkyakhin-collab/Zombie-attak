@@ -497,7 +497,8 @@
                         g.strokeStyle = INK;
                         g.lineWidth = 2.1;
                         g.beginPath();
-                        g.roundRect(-11, 0, 22, 25, [7, 7, 4, 4]);                        g.fill();
+                        g.roundRect(-11, 0, 22, 25, [7, 7, 4, 4]);
+                        g.fill();
                         g.stroke();
 
                         // Тёмно-оливковый тактический бронежилет
@@ -996,7 +997,8 @@
 
                 const patches = [
                     'rgba(84, 83, 47, 0.45)',
-                    'rgba(110, 107, 62, 0.35)',                    'rgba(68, 67, 38, 0.4)'
+                    'rgba(110, 107, 62, 0.35)',
+                    'rgba(68, 67, 38, 0.4)'
                 ];
                 for (let i = 0; i < 30; i++) {
                     const px = Math.random() * 512;
@@ -1372,118 +1374,6 @@
                 return false;
             }
 
-            // Физическая коррекция: выталкивание из препятствий и разделение персонажей.
-            function pushCircleOutOfRect(entity, rx, ry, rw, rh) {
-                const closestX = Math.max(rx, Math.min(entity.x, rx + rw));
-                const closestY = Math.max(ry, Math.min(entity.y, ry + rh));
-                const dx = entity.x - closestX;
-                const dy = entity.y - closestY;
-                const distSq = dx * dx + dy * dy;
-                const radiusSq = entity.radius * entity.radius;
-
-                if (distSq >= radiusSq) return false;
-
-                if (distSq > 0.000001) {
-                    const dist = Math.sqrt(distSq);
-                    const overlap = entity.radius - dist + 0.01;
-                    entity.x += (dx / dist) * overlap;
-                    entity.y += (dy / dist) * overlap;
-                    return true;
-                }
-
-                // Центр круга внутри прямоугольника или точно на его границе.
-                const distances = [
-                    { value: Math.abs(entity.x - rx), x: rx - entity.radius - 0.01, y: entity.y },
-                    { value: Math.abs(rx + rw - entity.x), x: rx + rw + entity.radius + 0.01, y: entity.y },
-                    { value: Math.abs(entity.y - ry), x: entity.x, y: ry - entity.radius - 0.01 },
-                    { value: Math.abs(ry + rh - entity.y), x: entity.x, y: ry + rh + entity.radius + 0.01 }
-                ];
-                distances.sort(function(a, b) { return a.value - b.value; });
-                entity.x = distances[0].x;
-                entity.y = distances[0].y;
-                return true;
-            }
-
-            function pushEntityOutOfWorld(entity) {
-                const minX = 24 + entity.radius;
-                const maxX = WORLD_W - 24 - entity.radius;
-                const minY = 24 + entity.radius;
-                const maxY = WORLD_H - 24 - entity.radius;
-                entity.x = Math.max(minX, Math.min(maxX, entity.x));
-                entity.y = Math.max(minY, Math.min(maxY, entity.y));
-            }
-
-            function resolveEntityObstacles(entity) {
-                // Несколько проходов нужны, если стены или ящики стоят вплотную.
-                for (let pass = 0; pass < 4; pass++) {
-                    pushEntityOutOfWorld(entity);
-                    for (let i = 0; i < mazeWalls.length; i++) {
-                        const w = mazeWalls[i];
-                        pushCircleOutOfRect(entity, w.x, w.y, w.w, w.h);
-                    }
-                    for (let i = 0; i < crates.length; i++) {
-                        const c = crates[i];
-                        pushCircleOutOfRect(entity, c.x, c.y, c.size, c.size);
-                    }
-                }
-                pushEntityOutOfWorld(entity);
-            }
-
-            function separateEntities(a, b, moveA, moveB, padding) {
-                let dx = b.x - a.x;
-                let dy = b.y - a.y;
-                let dist = Math.hypot(dx, dy);
-                const minDist = a.radius + b.radius + (padding || 1.5);
-
-                if (dist >= minDist) return false;
-                if (dist < 0.0001) {
-                    dx = 1;
-                    dy = 0;
-                    dist = 1;
-                }
-
-                const overlap = minDist - dist + 0.01;
-                const totalMove = moveA + moveB;
-                if (totalMove <= 0) return false;
-
-                const nx = dx / dist;
-                const ny = dy / dist;
-                a.x -= nx * overlap * (moveA / totalMove);
-                a.y -= ny * overlap * (moveA / totalMove);
-                b.x += nx * overlap * (moveB / totalMove);
-                b.y += ny * overlap * (moveB / totalMove);
-                return true;
-            }
-
-            function resolveWorldCollisions() {
-                resolveEntityObstacles(player);
-                for (let i = 0; i < zombies.length; i++) {
-                    if (!zombies[i].emerging) resolveEntityObstacles(zombies[i]);
-                }
-
-                // Чередуем разделение персонажей и коррекцию препятствий.
-                for (let pass = 0; pass < 6; pass++) {
-                    for (let i = 0; i < zombies.length; i++) {
-                        const a = zombies[i];
-                        if (a.emerging) continue;
-
-                        for (let j = i + 1; j < zombies.length; j++) {
-                            const b = zombies[j];
-                            if (b.emerging) continue;
-                            separateEntities(a, b, 0.5, 0.5, 1.5);
-                        }
-
-                        // Игрок остаётся на месте, зомби отталкивается от него.
-                        separateEntities(a, player, 1, 0, 1.5);
-                    }
-
-                    resolveEntityObstacles(player);
-                    for (let i = 0; i < zombies.length; i++) {
-                        if (!zombies[i].emerging) resolveEntityObstacles(zombies[i]);
-                    }
-                }
-            }
-
             function initGame() {
                 initAudio();
                 buildTextures();
@@ -1607,7 +1497,8 @@
                         y: y,
                         vx: Math.cos(a) * spd,
                         vy: Math.sin(a) * spd,
-                        color: color,                        size: 2 + Math.random() * 4,
+                        color: color,
+                        size: 2 + Math.random() * 4,
                         life: 22
                     });
                 }
@@ -1869,8 +1760,6 @@
                     }
                 }
 
-                resolveWorldCollisions();
-
                 if (zombies.length === 0) {
                     wave++;
                     spawnWave(wave);
@@ -2108,6 +1997,7 @@
                     ctx.translate(0, -25);
                     ctx.rotate(ang);
                     if (dir < 0) ctx.scale(1, -1);
+
                     ctx.fillStyle = skinColors[z.variant % 3];
                     ctx.strokeStyle = '#151914';
                     ctx.lineWidth = 1.4;
