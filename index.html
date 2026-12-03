@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Zombie Attack — 2.5D Elastic Prototype</title>
+  <title>Zombie Attack — Toon Elastic 2.5D</title>
   <style>
     * {
       box-sizing: border-box;
@@ -17,7 +17,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #1c1d24;
+      background: #23242b;
       font-family: system-ui, -apple-system, sans-serif;
     }
     canvas {
@@ -49,12 +49,10 @@
   window.addEventListener('resize', resize);
   resize();
 
-  // --- УТИЛИТЫ ---
   const lerp = (a, b, t) => a + (b - a) * t;
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
 
-  // Плавная интерполяция угла
   function lerpAngle(a, b, t) {
     let diff = b - a;
     while (diff < -Math.PI) diff += Math.PI * 2;
@@ -62,109 +60,119 @@
     return a + diff * t;
   }
 
-  // --- КАРТА И СТЕНЫ В СТИЛЕ СКРИНШОТА (2.5D ОРТОГОНАЛЬНАЯ ПРОЕКЦИЯ) ---
-  const WALL_DEPTH = 44; // Видимая высота фронтальной грани стены
-  const world = {
-    width: 1400,
-    height: 1100
-  };
+  // --- ПРОЕКЦИЯ КАК НА СКРИНШОТЕ (СЖАТИЕ ПО Y + ЛЁГКИЙ СКОС СТЕН) ---
+  const Y_SCALE = 0.72; // Угол наклона камеры ~45 градусов
+  const SKEW_X = -0.14; // Лёгкий диагональный скос как на референсе
+  const WALL_H = 56;
 
-  // Стены (x, y, w, h — основание коллизии на полу)
+  function worldToScreen(wx, wy) {
+    return {
+      x: wx + wy * SKEW_X,
+      y: wy * Y_SCALE
+    };
+  }
+
+  // --- КАРТА КОРИДОРОВ КАК НА СКРИНШОТЕ ---
+  const world = { width: 1500, height: 1300 };
+
   const walls = [
-    // Внешний периметр
-    { x: 0, y: 0, w: 1400, h: 36, type: 'wall' },
-    { x: 0, y: 1064, w: 1400, h: 36, type: 'wall' },
-    { x: 0, y: 0, w: 36, h: 1100, type: 'wall' },
-    { x: 1364, y: 0, w: 36, h: 1100, type: 'wall' },
+    // Внешние стены
+    { x: 60, y: 60, w: 1380, h: 28, type: 'wall', pillars: true },
+    { x: 60, y: 1210, w: 1380, h: 28, type: 'wall', pillars: true },
+    { x: 60, y: 60, w: 28, h: 1178, type: 'wall' },
+    { x: 1412, y: 60, w: 28, h: 1178, type: 'wall' },
 
-    // Внутренние перегородки-коридоры как на референсе
-    { x: 180, y: 220, w: 460, h: 32, type: 'wall', damaged: true },
-    { x: 640, y: 130, w: 32, h: 122, type: 'wall' },
+    // Горизонтальные длинные стены коридоров с проломами и торцевыми колоннами
+    { x: 160, y: 270, w: 540, h: 26, type: 'wall', pillars: true },
+    { x: 700, y: 175, w: 26, h: 121, type: 'wall', pillars: true },
 
-    { x: 240, y: 470, w: 680, h: 32, type: 'wall' },
-    { x: 920, y: 360, w: 32, h: 142, type: 'wall' },
+    { x: 240, y: 510, w: 820, h: 26, type: 'wall', pillars: true },
 
-    { x: 140, y: 740, w: 540, h: 32, type: 'wall', damaged: true },
-    { x: 820, y: 740, w: 380, h: 32, type: 'wall' },
+    { x: 140, y: 760, w: 690, h: 26, type: 'wall', damaged: true, pillars: true },
+    { x: 960, y: 760, w: 452, h: 26, type: 'wall', pillars: true },
 
-    // Стеллажи / полки (низкие препятствия)
-    { x: 360, y: 375, w: 150, h: 38, type: 'shelf' },
-    { x: 520, y: 375, w: 150, h: 38, type: 'shelf' },
-    { x: 390, y: 650, w: 160, h: 38, type: 'shelf' }
-  ];
+    { x: 260, y: 1010, w: 780, h: 26, type: 'wall', damaged: true, pillars: true },
 
-  // Декоративные трещины/пятна на полу и растения
-  const floorSpots = [
-    { x: 310, y: 300, r: 28 },
-    { x: 760, y: 550, r: 35 },
-    { x: 990, y: 640, r: 42 },
-    { x: 520, y: 860, r: 30 },
-    { x: 1050, y: 280, r: 36 }
+    // Металлические стеллажи с зелёными колбами
+    { x: 370, y: 645, w: 145, h: 34, type: 'shelf' },
+    { x: 522, y: 645, w: 145, h: 34, type: 'shelf' },
+    { x: 430, y: 395, w: 155, h: 34, type: 'shelf' }
   ];
 
   const plants = [
-    { x: 230, y: 425 },
-    { x: 875, y: 425 },
-    { x: 195, y: 695 }
+    { x: 240, y: 685 },
+    { x: 185, y: 940 },
+    { x: 315, y: 445 }
   ];
 
-  // --- ИГРОК (ПЛАСТИЧНЫЙ ПЕРСОНАЖ) ---
+  const floorCracks = [
+    { x: 350, y: 840, r: 34 },
+    { x: 890, y: 690, r: 46 },
+    { x: 720, y: 890, r: 38 },
+    { x: 1050, y: 420, r: 40 }
+  ];
+
+  // --- АНАТОМИЧЕСКИЙ ГЕРОЙ С ГИБКИМИ СУСТАВАМИ ---
   const player = {
-    x: 420,
-    y: 590,
+    x: 560,
+    y: 865,
     vx: 0,
     vy: 0,
-    radius: 18,
-    speed: 245,
+    radius: 20,
+    speed: 255,
     aimAngle: 0,
-    bodyAngle: 0,
-    leanX: 0,
-    leanY: 0,
+    facing: 1, // 1 вправо, -1 влево (с плавным переходом)
+    facingBlend: 1,
     walkPhase: 0,
+    crouch: 0, // Пружинное приседание при беге/стрельбе
+    spineBend: 0, // Гибкий изгиб позвоночника
+    headLagX: 0, // Инерция головы (запаздывание и пружина)
+    headLagY: 0,
     recoil: 0,
-    fireTimer: 0,
-    hp: 100
+    fireTimer: 0
   };
 
-  // --- ЗОМБИ И СНАРЯДЫ ---
   const zombies = [];
   const bullets = [];
   const particles = [];
-  const ragdolls = []; // Поверженные серые тела как на скриншоте
+  const ragdolls = [];
 
   function spawnZombie() {
-    const spawnPoints = [
-      { x: 1120, y: 560 },
-      { x: 1180, y: 620 },
-      { x: 1080, y: 640 },
-      { x: 1220, y: 240 },
-      { x: 1150, y: 880 },
-      { x: 240, y: 920 }
+    const spots = [
+      { x: 1080, y: 650 },
+      { x: 1140, y: 690 },
+      { x: 1030, y: 720 },
+      { x: 1190, y: 620 },
+      { x: 1120, y: 880 },
+      { x: 960, y: 430 }
     ];
-    const sp = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
+    const sp = spots[Math.floor(Math.random() * spots.length)];
     zombies.push({
-      x: sp.x + (Math.random() - 0.5) * 60,
-      y: sp.y + (Math.random() - 0.5) * 60,
+      x: sp.x + (Math.random() - 0.5) * 80,
+      y: sp.y + (Math.random() - 0.5) * 70,
       vx: 0,
       vy: 0,
-      radius: 17,
-      speed: 95 + Math.random() * 45,
+      radius: 19,
+      speed: 92 + Math.random() * 48,
       hp: 3,
       phase: Math.random() * Math.PI * 2,
-      wobble: 0.8 + Math.random() * 0.5,
+      spineCurve: 0.75 + Math.random() * 0.45, // Индивидуальная сутулость
+      armFlail: Math.random() * Math.PI * 2,
+      hitRecoilX: 0,
+      hitRecoilY: 0,
       hitFlash: 0,
-      angle: Math.PI
+      angle: Math.PI,
+      facingBlend: -1
     });
   }
 
-  for (let i = 0; i < 9; i++) spawnZombie();
+  for (let i = 0; i < 10; i++) spawnZombie();
 
-  // --- ВИРТУАЛЬНЫЕ ДВОЙНЫЕ СТИКИ + КЛАВИАТУРА/МЫШЬ ---
+  // --- УПРАВЛЕНИЕ (СТИКИ + КЛАВИАТУРА/МЫШЬ) ---
   const sticks = {
     left: { active: false, id: null, startX: 0, startY: 0, x: 0, y: 0, dx: 0, dy: 0 },
     right: { active: false, id: null, startX: 0, startY: 0, x: 0, y: 0, dx: 0, dy: 0 }
   };
-
   const keys = {};
   const mouse = { x: W / 2, y: H / 2, down: false, active: false };
 
@@ -177,10 +185,7 @@
     mouse.active = true;
   });
   canvas.addEventListener('mousedown', e => {
-    if (e.button === 0) {
-      mouse.down = true;
-      mouse.active = true;
-    }
+    if (e.button === 0) { mouse.down = true; mouse.active = true; }
   });
   window.addEventListener('mouseup', () => { mouse.down = false; });
 
@@ -188,17 +193,9 @@
     mouse.active = false;
     for (const t of e.changedTouches) {
       if (t.clientX < W * 0.5 && !sticks.left.active) {
-        sticks.left = {
-          active: true, id: t.identifier,
-          startX: t.clientX, startY: t.clientY,
-          x: t.clientX, y: t.clientY, dx: 0, dy: 0
-        };
+        sticks.left = { active: true, id: t.identifier, startX: t.clientX, startY: t.clientY, x: t.clientX, y: t.clientY, dx: 0, dy: 0 };
       } else if (t.clientX >= W * 0.5 && !sticks.right.active) {
-        sticks.right = {
-          active: true, id: t.identifier,
-          startX: t.clientX, startY: t.clientY,
-          x: t.clientX, y: t.clientY, dx: 0, dy: 0
-        };
+        sticks.right = { active: true, id: t.identifier, startX: t.clientX, startY: t.clientY, x: t.clientX, y: t.clientY, dx: 0, dy: 0 };
       }
     }
   }, { passive: false });
@@ -212,12 +209,12 @@
           const rx = t.clientX - s.startX;
           const ry = t.clientY - s.startY;
           const d = Math.hypot(rx, ry);
-          const clamped = Math.min(d, maxR);
+          const cl = Math.min(d, maxR);
           const ang = Math.atan2(ry, rx);
-          s.x = s.startX + Math.cos(ang) * clamped;
-          s.y = s.startY + Math.sin(ang) * clamped;
-          s.dx = d > 6 ? (Math.cos(ang) * clamped) / maxR : 0;
-          s.dy = d > 6 ? (Math.sin(ang) * clamped) / maxR : 0;
+          s.x = s.startX + Math.cos(ang) * cl;
+          s.y = s.startY + Math.sin(ang) * cl;
+          s.dx = d > 6 ? (Math.cos(ang) * cl) / maxR : 0;
+          s.dy = d > 6 ? (Math.sin(ang) * cl) / maxR : 0;
         }
       }
     }
@@ -238,21 +235,21 @@
   canvas.addEventListener('touchend', endTouches);
   canvas.addEventListener('touchcancel', endTouches);
 
-  // --- КОЛЛИЗИИ КРУГ — ПРЯМОУГОЛЬНИК ---
-  function resolveWallCollisions(entity) {
+  // --- КОЛЛИЗИИ ---
+  function resolveWallCollisions(ent) {
     for (const w of walls) {
-      const closestX = clamp(entity.x, w.x, w.x + w.w);
-      const closestY = clamp(entity.y, w.y, w.y + w.h);
-      const dx = entity.x - closestX;
-      const dy = entity.y - closestY;
+      const cx = clamp(ent.x, w.x, w.x + w.w);
+      const cy = clamp(ent.y, w.y, w.y + w.h);
+      const dx = ent.x - cx;
+      const dy = ent.y - cy;
       const d = Math.hypot(dx, dy);
-      if (d < entity.radius) {
+      if (d < ent.radius) {
         if (d > 0.0001) {
-          const overlap = entity.radius - d;
-          entity.x += (dx / d) * overlap;
-          entity.y += (dy / d) * overlap;
+          const ov = ent.radius - d;
+          ent.x += (dx / d) * ov;
+          ent.y += (dy / d) * ov;
         } else {
-          entity.y += entity.radius;
+          ent.y += ent.radius;
         }
       }
     }
@@ -260,117 +257,121 @@
 
   function bulletHitsWall(bx, by) {
     for (const w of walls) {
-      if (bx >= w.x && bx <= w.x + w.w && by >= w.y && by <= w.y + w.h) {
-        return true;
-      }
+      if (bx >= w.x && bx <= w.x + w.w && by >= w.y && by <= w.y + w.h) return true;
     }
     return false;
   }
 
-  // --- ВЫСТРЕЛ ПЛАЗМЕННОЙ / КИСЛОТНОЙ ВИНТОВКОЙ (КАК НА СКРИНШОТЕ) ---
   function shoot() {
-    const muzzleDist = 30;
-    const bx = player.x + Math.cos(player.aimAngle) * muzzleDist;
-    const by = player.y - 14 + Math.sin(player.aimAngle) * muzzleDist * 0.75;
+    const dirX = Math.cos(player.aimAngle);
+    const dirY = Math.sin(player.aimAngle);
+    const bx = player.x + dirX * 36;
+    const by = player.y + dirY * 28;
 
     bullets.push({
       x: bx,
       y: by,
-      vx: Math.cos(player.aimAngle) * 760,
-      vy: Math.sin(player.aimAngle) * 760,
+      vx: dirX * 820,
+      vy: dirY * 820,
       angle: player.aimAngle,
       life: 0.75
     });
 
     player.recoil = 1;
-    player.fireTimer = 0.13;
+    player.fireTimer = 0.14;
+    player.headLagX -= dirX * 4;
+    player.headLagY -= dirY * 2.5;
 
-    // Вспышка у ствола
-    for (let i = 0; i < 5; i++) {
-      const a = player.aimAngle + (Math.random() - 0.5) * 0.7;
-      const spd = 80 + Math.random() * 140;
+    for (let i = 0; i < 6; i++) {
+      const a = player.aimAngle + (Math.random() - 0.5) * 0.65;
+      const spd = 90 + Math.random() * 160;
       particles.push({
         x: bx, y: by,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
-        r: 3 + Math.random() * 3,
-        color: '#7dff4d',
+        r: 3 + Math.random() * 3.5,
+        color: '#88ff33',
         life: 0.16,
         maxLife: 0.16
       });
     }
   }
 
-  // --- КАМЕРА ---
-  const camera = { x: player.x, y: player.y };
+  const camera = worldToScreen(player.x, player.y);
 
-  // --- ОБНОВЛЕНИЕ ЛОГИКИ ---
+  // --- ОБНОВЛЕНИЕ ФИЗИКИ И ПЛАСТИКИ ---
   let lastTime = performance.now();
-  let spawnCooldown = 1.8;
+  let spawnTimer = 1.6;
 
   function update(dt) {
-    // 1. Вектор движения
-    let moveX = sticks.left.dx;
-    let moveY = sticks.left.dy;
-    if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
-    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+    let mx = sticks.left.dx;
+    let my = sticks.left.dy;
+    if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
 
-    const mLen = Math.hypot(moveX, moveY);
-    if (mLen > 1) {
-      moveX /= mLen;
-      moveY /= mLen;
-    }
+    const len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
 
-    // Плавный разгон/торможение для пластичности
-    const targetVx = moveX * player.speed;
-    const targetVy = moveY * player.speed;
-    player.vx = lerp(player.vx, targetVx, 1 - Math.exp(-14 * dt));
-    player.vy = lerp(player.vy, targetVy, 1 - Math.exp(-14 * dt));
+    const prevVx = player.vx;
+    const prevVy = player.vy;
+
+    player.vx = lerp(player.vx, mx * player.speed, 1 - Math.exp(-13 * dt));
+    player.vy = lerp(player.vy, my * player.speed, 1 - Math.exp(-13 * dt));
+
+    // Ускорение тела передаёт инерцию в изгиб спины и голову
+    const ax = (player.vx - prevVx) / Math.max(dt, 0.001);
+    const ay = (player.vy - prevVy) / Math.max(dt, 0.001);
+    player.headLagX = lerp(player.headLagX, clamp(-ax * 0.0035, -7, 7), 1 - Math.exp(-12 * dt));
+    player.headLagY = lerp(player.headLagY, clamp(-ay * 0.0025, -5, 5), 1 - Math.exp(-12 * dt));
 
     player.x += player.vx * dt;
     player.y += player.vy * dt;
     resolveWallCollisions(player);
 
-    // Пружинный наклон корпуса в сторону движения + отдача
-    const targetLeanX = (player.vx / player.speed) * 6 - Math.cos(player.aimAngle) * player.recoil * 5;
-    const targetLeanY = (player.vy / player.speed) * 4 - Math.sin(player.aimAngle) * player.recoil * 3;
-    player.leanX = lerp(player.leanX, targetLeanX, 1 - Math.exp(-16 * dt));
-    player.leanY = lerp(player.leanY, targetLeanY, 1 - Math.exp(-16 * dt));
-    player.recoil = lerp(player.recoil, 0, 1 - Math.exp(-18 * dt));
-
-    // Шаг ног
     const speedMag = Math.hypot(player.vx, player.vy);
-    if (speedMag > 12) {
-      player.walkPhase += (speedMag / player.speed) * 13 * dt;
-      player.bodyAngle = lerpAngle(player.bodyAngle, Math.atan2(player.vy, player.vx), 1 - Math.exp(-12 * dt));
+    const isMoving = speedMag > 14;
+
+    if (isMoving) {
+      player.walkPhase += (speedMag / player.speed) * 12.5 * dt;
     } else {
-      player.walkPhase = lerp(player.walkPhase, Math.round(player.walkPhase / Math.PI) * Math.PI, 1 - Math.exp(-10 * dt));
+      const rest = Math.round(player.walkPhase / Math.PI) * Math.PI;
+      player.walkPhase = lerp(player.walkPhase, rest, 1 - Math.exp(-9 * dt));
     }
 
-    // 2. Прицеливание и стрельба
+    // Прицеливание
     let shooting = false;
     if (sticks.right.active && (Math.abs(sticks.right.dx) > 0.12 || Math.abs(sticks.right.dy) > 0.12)) {
-      const targetAim = Math.atan2(sticks.right.dy, sticks.right.dx);
-      player.aimAngle = lerpAngle(player.aimAngle, targetAim, 1 - Math.exp(-20 * dt));
+      player.aimAngle = lerpAngle(player.aimAngle, Math.atan2(sticks.right.dy, sticks.right.dx), 1 - Math.exp(-20 * dt));
       shooting = true;
     } else if (mouse.active) {
-      const screenX = player.x - camera.x + W * 0.5;
-      const screenY = player.y - 16 - camera.y + H * 0.5;
-      const targetAim = Math.atan2(mouse.y - screenY, mouse.x - screenX);
-      player.aimAngle = lerpAngle(player.aimAngle, targetAim, 1 - Math.exp(-22 * dt));
+      const sp = worldToScreen(player.x, player.y);
+      const sx = sp.x - camera.x + W * 0.5;
+      const sy = sp.y - 26 - camera.y + H * 0.5;
+      player.aimAngle = lerpAngle(player.aimAngle, Math.atan2(mouse.y - sy, mouse.x - sx), 1 - Math.exp(-22 * dt));
       if (mouse.down) shooting = true;
-    } else if (speedMag > 20) {
-      player.aimAngle = lerpAngle(player.aimAngle, player.bodyAngle, 1 - Math.exp(-10 * dt));
+    } else if (isMoving) {
+      player.aimAngle = lerpAngle(player.aimAngle, Math.atan2(player.vy, player.vx), 1 - Math.exp(-12 * dt));
     }
+
+    // Плавный разворот корпуса (facingBlend от -1 до +1)
+    const targetFacing = Math.cos(player.aimAngle) >= 0 ? 1 : -1;
+    player.facingBlend = lerp(player.facingBlend, targetFacing, 1 - Math.exp(-15 * dt));
+
+    // Боевой присед и гибкий наклон позвоночника
+    const targetCrouch = shooting ? 5.5 : (isMoving ? 2.5 : 0);
+    player.crouch = lerp(player.crouch, targetCrouch, 1 - Math.exp(-14 * dt));
+
+    const moveForwardness = (player.vx * Math.cos(player.aimAngle) + player.vy * Math.sin(player.aimAngle)) / player.speed;
+    const targetSpine = moveForwardness * 7 + (shooting ? 4.5 : 0) - player.recoil * 6;
+    player.spineBend = lerp(player.spineBend, targetSpine, 1 - Math.exp(-15 * dt));
+    player.recoil = lerp(player.recoil, 0, 1 - Math.exp(-18 * dt));
 
     player.fireTimer -= dt;
-    if (shooting && player.fireTimer <= 0) {
-      shoot();
-    }
+    if (shooting && player.fireTimer <= 0) shoot();
 
-    // 3. Пули
+    // Пули
     for (let i = bullets.length - 1; i >= 0; i--) {
       const b = bullets[i];
       b.x += b.vx * dt;
@@ -378,11 +379,11 @@
       b.life -= dt;
 
       if (b.life <= 0 || bulletHitsWall(b.x, b.y)) {
-        for (let k = 0; k < 4; k++) {
+        for (let k = 0; k < 5; k++) {
           const a = Math.random() * Math.PI * 2;
           particles.push({
             x: b.x, y: b.y,
-            vx: Math.cos(a) * 90, vy: Math.sin(a) * 90,
+            vx: Math.cos(a) * 100, vy: Math.sin(a) * 100,
             r: 3, color: '#9dff6b', life: 0.18, maxLife: 0.18
           });
         }
@@ -390,24 +391,25 @@
         continue;
       }
 
-      // Попадание по зомби
       for (let j = zombies.length - 1; j >= 0; j--) {
         const z = zombies[j];
-        if (dist(b.x, b.y - 12, z.x, z.y - 16) < z.radius + 8) {
+        if (dist(b.x, b.y, z.x, z.y) < z.radius + 11) {
           z.hp -= 1;
           z.hitFlash = 1;
-          // Отбрасывание гибкого тела
-          z.vx += Math.cos(b.angle) * 190;
-          z.vy += Math.sin(b.angle) * 190;
+          // Сильный резиновый прогиб верхней части тела зомби назад при попадании
+          z.hitRecoilX = -Math.cos(b.angle) * 14;
+          z.hitRecoilY = -Math.sin(b.angle) * 8;
+          z.vx += Math.cos(b.angle) * 210;
+          z.vy += Math.sin(b.angle) * 210;
           bullets.splice(i, 1);
 
-          for (let k = 0; k < 6; k++) {
+          for (let k = 0; k < 7; k++) {
             const a = b.angle + (Math.random() - 0.5) * 1.4;
-            const s = 60 + Math.random() * 140;
+            const spd = 70 + Math.random() * 150;
             particles.push({
-              x: z.x, y: z.y - 16,
-              vx: Math.cos(a) * s, vy: Math.sin(a) * s,
-              r: 3.5, color: '#95ff2b', life: 0.28, maxLife: 0.28
+              x: z.x, y: z.y,
+              vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+              r: 3.5, color: '#99ff22', life: 0.28, maxLife: 0.28
             });
           }
 
@@ -415,10 +417,11 @@
             ragdolls.push({
               x: z.x,
               y: z.y,
-              angle: b.angle + (Math.random() - 0.5) * 0.5,
-              life: 14
+              angle: b.angle + (Math.random() - 0.5) * 0.7,
+              bend: (Math.random() - 0.5) * 1.1,
+              life: 16
             });
-            if (ragdolls.length > 18) ragdolls.shift();
+            if (ragdolls.length > 20) ragdolls.shift();
             zombies.splice(j, 1);
           }
           break;
@@ -426,17 +429,20 @@
       }
     }
 
-    // 4. Зомби (гибкое, раскачивающееся преследование)
-    spawnCooldown -= dt;
-    if (spawnCooldown <= 0 && zombies.length < 18) {
+    // Зомби
+    spawnTimer -= dt;
+    if (spawnTimer <= 0 && zombies.length < 18) {
       spawnZombie();
-      spawnCooldown = 1.6;
+      spawnTimer = 1.5;
     }
 
     for (let i = 0; i < zombies.length; i++) {
       const z = zombies[i];
-      z.phase += dt * 7.5 * z.wobble;
+      z.phase += dt * 7.2 * z.spineCurve;
+      z.armFlail += dt * 5.5;
       z.hitFlash = Math.max(0, z.hitFlash - dt * 6);
+      z.hitRecoilX = lerp(z.hitRecoilX, 0, 1 - Math.exp(-12 * dt));
+      z.hitRecoilY = lerp(z.hitRecoilY, 0, 1 - Math.exp(-12 * dt));
 
       const dx = player.x - z.x;
       const dy = player.y - z.y;
@@ -444,7 +450,6 @@
       const dirX = dx / d;
       const dirY = dy / d;
 
-      // Разделение между зомби, чтобы толпа обтекала друг друга пластично
       let sepX = 0, sepY = 0;
       for (let j = 0; j < zombies.length; j++) {
         if (i === j) continue;
@@ -452,36 +457,32 @@
         const sdx = z.x - o.x;
         const sdy = z.y - o.y;
         const sd = Math.hypot(sdx, sdy);
-        if (sd > 0 && sd < 34) {
-          const push = (34 - sd) / 34;
-          sepX += (sdx / sd) * push * 140;
-          sepY += (sdy / sd) * push * 140;
+        if (sd > 0 && sd < 36) {
+          const push = (36 - sd) / 36;
+          sepX += (sdx / sd) * push * 150;
+          sepY += (sdy / sd) * push * 150;
         }
       }
 
-      // Небольшое синусоидальное виляние при ходьбе
-      const sway = Math.sin(z.phase) * 0.28;
-      const moveAngle = Math.atan2(dirY, dirX) + sway;
+      const sway = Math.sin(z.phase * 0.5) * 0.32;
+      const moveAng = Math.atan2(dirY, dirX) + sway;
       z.angle = lerpAngle(z.angle, Math.atan2(dirY, dirX), 1 - Math.exp(-8 * dt));
+      z.facingBlend = lerp(z.facingBlend, Math.cos(z.angle) >= 0 ? 1 : -1, 1 - Math.exp(-10 * dt));
 
-      const desiredVx = Math.cos(moveAngle) * z.speed + sepX;
-      const desiredVy = Math.sin(moveAngle) * z.speed + sepY;
-
-      z.vx = lerp(z.vx, desiredVx, 1 - Math.exp(-7 * dt));
-      z.vy = lerp(z.vy, desiredVy, 1 - Math.exp(-7 * dt));
+      z.vx = lerp(z.vx, Math.cos(moveAng) * z.speed + sepX, 1 - Math.exp(-7 * dt));
+      z.vy = lerp(z.vy, Math.sin(moveAng) * z.speed + sepY, 1 - Math.exp(-7 * dt));
 
       z.x += z.vx * dt;
       z.y += z.vy * dt;
       resolveWallCollisions(z);
     }
 
-    // 5. Частицы и тела
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vx *= 0.92;
-      p.vy *= 0.92;
+      p.vx *= 0.9;
+      p.vy *= 0.9;
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
     }
@@ -491,112 +492,145 @@
       if (ragdolls[i].life <= 0) ragdolls.splice(i, 1);
     }
 
-    // Плавная камера с лёгким упреждением в сторону прицела
-    const lookAheadX = Math.cos(player.aimAngle) * 45;
-    const lookAheadY = Math.sin(player.aimAngle) * 35;
-    camera.x = lerp(camera.x, player.x + lookAheadX, 1 - Math.exp(-7 * dt));
-    camera.y = lerp(camera.y, player.y + lookAheadY, 1 - Math.exp(-7 * dt));
+    const pScr = worldToScreen(player.x, player.y);
+    const lookX = Math.cos(player.aimAngle) * 55;
+    const lookY = Math.sin(player.aimAngle) * 35;
+    camera.x = lerp(camera.x, pScr.x + lookX, 1 - Math.exp(-7 * dt));
+    camera.y = lerp(camera.y, pScr.y + lookY, 1 - Math.exp(-7 * dt));
   }
 
-  // --- ОТРИСОВКА В СТИЛЕ СКРИНШОТА (ТОЛСТАЯ ОБВОДКА, ПЛАСТИЧНЫЕ ФОРМЫ, 2.5D СТЕНЫ) ---
+  // --- ВСПОМОГАТЕЛЬНАЯ ОТРИСОВКА ОБЪЁМНОЙ КОНЕЧНОСТИ (СУСТАВ В СУСТАВ С ОБВОДКОЙ) ---
+  function drawLimbSegment(x1, y1, x2, y2, r1, r2, fill, stroke = '#16181f', lineW = 2.6) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const d = Math.hypot(dx, dy) || 0.001;
+    const nx = -dy / d;
+    const ny = dx / d;
+
+    ctx.beginPath();
+    ctx.moveTo(x1 + nx * r1, y1 + ny * r1);
+    ctx.lineTo(x2 + nx * r2, y2 + ny * r2);
+    ctx.arc(x2, y2, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx));
+    ctx.lineTo(x1 - nx * r1, y1 - ny * r1);
+    ctx.arc(x1, y1, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx));
+    ctx.closePath();
+
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.lineWidth = lineW;
+    ctx.strokeStyle = stroke;
+    ctx.stroke();
+  }
+
+  // --- ПОЛ С НАКЛОННОЙ ПЛИТКОЙ ---
   function drawFloor() {
-    ctx.fillStyle = '#8b8c94';
-    ctx.fillRect(0, 0, world.width, world.height);
+    const p00 = worldToScreen(0, 0);
+    const p10 = worldToScreen(world.width, 0);
+    const p11 = worldToScreen(world.width, world.height);
+    const p01 = worldToScreen(0, world.height);
 
-    // Плитка пола
-    ctx.strokeStyle = 'rgba(42, 43, 50, 0.24)';
+    ctx.fillStyle = '#8b8d96';
+    ctx.beginPath();
+    ctx.moveTo(p00.x, p00.y);
+    ctx.lineTo(p10.x, p10.y);
+    ctx.lineTo(p11.x, p11.y);
+    ctx.lineTo(p01.x, p01.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Плитка
+    ctx.strokeStyle = 'rgba(35, 37, 45, 0.25)';
     ctx.lineWidth = 1.5;
-    const tile = 90;
-    for (let x = 0; x <= world.width; x += tile) {
+    const step = 95;
+    for (let x = 0; x <= world.width; x += step) {
+      const a = worldToScreen(x, 0);
+      const b = worldToScreen(x, world.height);
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, world.height);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
       ctx.stroke();
     }
-    for (let y = 0; y <= world.height; y += tile) {
+    for (let y = 0; y <= world.height; y += step) {
+      const a = worldToScreen(0, y);
+      const b = worldToScreen(world.width, y);
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(world.width, y);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
       ctx.stroke();
     }
 
-    // Тёмные потёртости на полу
-    ctx.fillStyle = 'rgba(55, 56, 64, 0.35)';
-    for (const s of floorSpots) {
+    // Потёртости на бетоне
+    ctx.fillStyle = 'rgba(54, 56, 65, 0.34)';
+    for (const c of floorCracks) {
+      const sp = worldToScreen(c.x, c.y);
       ctx.beginPath();
-      ctx.ellipse(s.x, s.y, s.r, s.r * 0.65, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(sp.x, sp.y, c.r, c.r * 0.55, -0.15, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Поверженные серые зомби на полу
+  // --- ПОВЕРЖЕННЫЕ СЕРЫЕ ЗОМБИ (МЯГКИЕ ЛОМАНЫЕ ТЕЛА КАК НА СКРИНШОТЕ) ---
   function drawRagdoll(r) {
+    const sp = worldToScreen(r.x, r.y);
     ctx.save();
-    ctx.translate(r.x, r.y);
+    ctx.translate(sp.x, sp.y);
     ctx.rotate(r.angle);
-    ctx.globalAlpha = Math.min(1, r.life / 2);
+    ctx.scale(1, 0.78);
+    ctx.globalAlpha = Math.min(1, r.life / 2.2);
 
+    const fill = '#cfd1d8';
+    const shade = '#aeb1bc';
+
+    // Ноги вразброс
+    drawLimbSegment(-10, -3, -26, -12 + r.bend * 8, 5, 4, shade);
+    drawLimbSegment(-10, 4, -24, 14 + r.bend * 6, 5, 4, fill);
+
+    // Изогнутый торс
+    drawLimbSegment(-10, 0, 12, r.bend * 6, 8, 9.5, fill);
+
+    // Закинутая рука
+    drawLimbSegment(8, -6 + r.bend * 4, 22, -16, 4.2, 3.5, fill);
+    drawLimbSegment(8, 6 + r.bend * 4, 18, 17, 4.2, 3.5, shade);
+
+    // Голова набок
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = '#16181f';
     ctx.lineWidth = 2.6;
-    ctx.strokeStyle = '#181920';
-    ctx.fillStyle = '#c8cad1';
-
-    // Туловище + руки/ноги в расслабленной позе
     ctx.beginPath();
-    ctx.roundRect(-20, -9, 34, 18, 8);
+    ctx.arc(22, r.bend * 7 + 3, 9.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
-
-    // Голова
-    ctx.beginPath();
-    ctx.arc(18, 2, 9.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Вытянутая рука
-    ctx.beginPath();
-    ctx.moveTo(4, -7);
-    ctx.quadraticCurveTo(14, -18, 24, -13);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = '#181920';
-    ctx.stroke();
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = '#c8cad1';
     ctx.stroke();
 
     ctx.restore();
   }
 
-  // Декоративное растение в горшке (как в углах коридоров на скриншоте)
+  // --- РАСТЕНИЕ В ГОРШКЕ ---
   function drawPlant(p) {
+    const sp = worldToScreen(p.x, p.y);
     ctx.save();
-    ctx.translate(p.x, p.y);
+    ctx.translate(sp.x, sp.y);
+    ctx.strokeStyle = '#16181f';
     ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#181920';
 
-    // Горшок
-    ctx.fillStyle = '#d8d9de';
+    ctx.fillStyle = '#dadce3';
     ctx.beginPath();
-    ctx.moveTo(-13, -16);
-    ctx.lineTo(13, -16);
+    ctx.moveTo(-14, -18);
+    ctx.lineTo(14, -18);
     ctx.lineTo(10, 4);
     ctx.lineTo(-10, 4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Листья
     const leaves = [
-      { ang: -0.9, len: 22 },
-      { ang: -0.35, len: 26 },
-      { ang: 0.25, len: 25 },
-      { ang: 0.85, len: 21 },
-      { ang: -1.45, len: 18 }
+      { a: -1.1, len: 22 }, { a: -0.5, len: 28 },
+      { a: 0.1, len: 27 }, { a: 0.75, len: 24 }, { a: 1.25, len: 19 }
     ];
     for (const lf of leaves) {
       ctx.save();
-      ctx.translate(0, -16);
-      ctx.rotate(lf.ang);
-      ctx.fillStyle = '#43b832';
+      ctx.translate(0, -17);
+      ctx.rotate(lf.a);
+      ctx.fillStyle = '#3eb82e';
       ctx.beginPath();
       ctx.ellipse(0, -lf.len * 0.55, 5.5, lf.len * 0.55, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -606,327 +640,327 @@
     ctx.restore();
   }
 
-  // Пластичный кислотно-зелёный зомби
+  // --- АНАТОМИЧЕСКИЙ ПЛАСТИЧНЫЙ ЗОМБИ (СУТУЛАЯ СПИНА, КОЛЕНИ, ЛОКТИ, КИСЛОТНЫЙ ЦВЕТ) ---
   function drawZombie(z) {
-    const walkSin = Math.sin(z.phase);
-    const walkCos = Math.cos(z.phase);
-    const facingLeft = Math.cos(z.angle) < 0;
-    const dirSign = facingLeft ? -1 : 1;
+    const sp = worldToScreen(z.x, z.y);
+    const dir = z.facingBlend; // плавно от -1 до +1
+    const s1 = Math.sin(z.phase);
+    const c1 = Math.cos(z.phase);
+
+    const bodyCol = z.hitFlash > 0.2 ? '#ffffff' : '#8cff19';
+    const backCol = z.hitFlash > 0.2 ? '#eaffdf' : '#68cc00';
 
     ctx.save();
-    ctx.translate(z.x, z.y);
+    ctx.translate(sp.x, sp.y);
 
     // Тень на полу
-    ctx.fillStyle = 'rgba(20, 22, 28, 0.35)';
+    ctx.fillStyle = 'rgba(20, 22, 28, 0.36)';
     ctx.beginPath();
-    ctx.ellipse(0, 2, 16, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, 18, 8.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const mainColor = z.hitFlash > 0.2 ? '#ffffff' : '#8cff1a';
-    const shadeColor = z.hitFlash > 0.2 ? '#e6ffe0' : '#65cc00';
+    // Координаты таза (с пружинным подпрыгиванием при шаге)
+    const hipX = z.hitRecoilX * 0.3;
+    const hipY = -20 + Math.abs(s1) * 2.5;
 
-    ctx.lineWidth = 2.8;
-    ctx.strokeStyle = '#17191e';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    // --- ЗАДНЯЯ НОГА (бедро -> колено -> ступня) ---
+    const foot2X = hipX - s1 * 10 - dir * 2;
+    const foot2Y = 1 - Math.max(0, c1 * 4);
+    const knee2X = lerp(hipX, foot2X, 0.52) + dir * 6;
+    const knee2Y = lerp(hipY, foot2Y, 0.5) - 2;
+    drawLimbSegment(hipX - dir * 2, hipY, knee2X, knee2Y, 5.2, 4.3, backCol);
+    drawLimbSegment(knee2X, knee2Y, foot2X, foot2Y, 4.3, 3.8, backCol);
 
-    // Гибкие ноги (кривые линии с шагом)
-    const foot1X = walkSin * 8;
-    const foot1Y = 2 + Math.max(0, -walkCos * 3);
-    const foot2X = -walkSin * 8;
-    const foot2Y = 2 + Math.max(0, walkCos * 3);
+    // --- ПЕРЕДНЯЯ НОГА ---
+    const foot1X = hipX + s1 * 10 + dir * 2;
+    const foot1Y = 2 - Math.max(0, -c1 * 4);
+    const knee1X = lerp(hipX, foot1X, 0.52) + dir * 7;
+    const knee1Y = lerp(hipY, foot1Y, 0.5) - 2;
+    drawLimbSegment(hipX + dir * 2, hipY, knee1X, knee1Y, 5.5, 4.5, bodyCol);
+    drawLimbSegment(knee1X, knee1Y, foot1X, foot1Y, 4.5, 4, bodyCol);
 
-    const hipX = dirSign * 2;
-    const hipY = -14 + Math.abs(walkSin) * 2;
+    // --- ГИБКИЙ СУТУЛЫЙ ПОЗВОНОЧНИК (поясница -> грудь) ---
+    const midSpineX = hipX + dir * 3 + z.hitRecoilX * 0.6;
+    const midSpineY = hipY - 10;
+    const chestX = hipX + dir * (11 * z.spineCurve) + z.hitRecoilX;
+    const chestY = hipY - 19 + s1 * 2 + z.hitRecoilY * 0.5;
 
-    // Задняя нога
-    ctx.beginPath();
-    ctx.moveTo(hipX - 3, hipY);
-    ctx.quadraticCurveTo(hipX + foot2X * 0.6 - dirSign * 4, -6, foot2X, foot2Y);
-    ctx.lineWidth = 7.5;
-    ctx.strokeStyle = '#17191e';
-    ctx.stroke();
-    ctx.lineWidth = 3.6;
-    ctx.strokeStyle = shadeColor;
-    ctx.stroke();
+    drawLimbSegment(hipX, hipY, midSpineX, midSpineY, 7.5, 8.2, bodyCol);
+    drawLimbSegment(midSpineX, midSpineY, chestX, chestY, 8.2, 9.2, bodyCol);
 
-    // Передняя нога
-    ctx.beginPath();
-    ctx.moveTo(hipX + 3, hipY);
-    ctx.quadraticCurveTo(hipX + foot1X * 0.6 + dirSign * 4, -6, foot1X, foot1Y);
-    ctx.lineWidth = 7.5;
-    ctx.strokeStyle = '#17191e';
-    ctx.stroke();
-    ctx.lineWidth = 3.6;
-    ctx.stroke();
+    // --- ДАЛЬНЯЯ РУКА (плечо -> локоть -> кисть) ---
+    const flail1 = Math.sin(z.armFlail) * 4;
+    const elbow2X = chestX + dir * 11;
+    const elbow2Y = chestY + 2 + flail1;
+    const hand2X = elbow2X + dir * 11;
+    const hand2Y = elbow2Y + 4 - flail1 * 0.6;
+    drawLimbSegment(chestX + dir * 2, chestY - 2, elbow2X, elbow2Y, 4.2, 3.5, backCol);
+    drawLimbSegment(elbow2X, elbow2Y, hand2X, hand2Y, 3.5, 3.2, backCol);
 
-    // Сутулый, гибкий торс (дуга вперёд)
-    const shoulderX = hipX + dirSign * (8 + walkCos * 2);
-    const shoulderY = hipY - 17 + walkSin * 1.8;
+    // --- ГОЛОВА ЗОМБИ (наклонена вперёд с шеей) ---
+    const headX = chestX + dir * 9 + z.hitRecoilX * 0.3;
+    const headY = chestY - 7 + c1 * 1.8;
+    drawLimbSegment(chestX, chestY - 4, headX, headY + 3, 4.8, 4.2, bodyCol);
 
-    ctx.beginPath();
-    ctx.moveTo(hipX, hipY);
-    ctx.quadraticCurveTo(hipX - dirSign * 4, (hipY + shoulderY) * 0.5, shoulderX, shoulderY);
-    ctx.lineWidth = 14;
-    ctx.strokeStyle = '#17191e';
-    ctx.stroke();
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = mainColor;
-    ctx.stroke();
-
-    // Вытянутые вперёд «резиновые» руки зомби
-    const reachX = Math.cos(z.angle) * 20;
-    const reachY = Math.sin(z.angle) * 10;
-
-    // Дальняя рука
-    ctx.beginPath();
-    ctx.moveTo(shoulderX, shoulderY + 2);
-    ctx.quadraticCurveTo(
-      shoulderX + reachX * 0.55,
-      shoulderY - 5 + walkSin * 3,
-      shoulderX + reachX,
-      shoulderY + 3 + reachY * 0.5 - walkSin * 3
-    );
-    ctx.lineWidth = 6.5;
-    ctx.strokeStyle = '#17191e';
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = shadeColor;
-    ctx.stroke();
-
-    // Голова зомби (наклонена вперёд)
-    const headX = shoulderX + dirSign * 6 + Math.cos(z.angle) * 3;
-    const headY = shoulderY - 9 + walkCos * 1.5;
-
-    ctx.fillStyle = mainColor;
+    ctx.fillStyle = bodyCol;
+    ctx.strokeStyle = '#16181f';
     ctx.lineWidth = 2.6;
-    ctx.strokeStyle = '#17191e';
     ctx.beginPath();
-    ctx.arc(headX, headY, 9.5, 0, Math.PI * 2);
+    ctx.arc(headX, headY, 9.8, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Ближняя рука
-    ctx.beginPath();
-    ctx.moveTo(shoulderX, shoulderY + 4);
-    ctx.quadraticCurveTo(
-      shoulderX + reachX * 0.6,
-      shoulderY + 9 - walkSin * 3,
-      shoulderX + reachX * 1.05,
-      shoulderY + 7 + reachY * 0.5 + walkSin * 3
-    );
-    ctx.lineWidth = 6.8;
-    ctx.strokeStyle = '#17191e';
-    ctx.stroke();
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = mainColor;
-    ctx.stroke();
+    // --- БЛИЖНЯЯ РУКА ---
+    const flail2 = Math.cos(z.armFlail) * 4;
+    const elbow1X = chestX + dir * 10;
+    const elbow1Y = chestY + 5 + flail2;
+    const hand1X = elbow1X + dir * 12;
+    const hand1Y = elbow1Y + 5 - flail2 * 0.6;
+    drawLimbSegment(chestX - dir * 1, chestY + 1, elbow1X, elbow1Y, 4.5, 3.7, bodyCol);
+    drawLimbSegment(elbow1X, elbow1Y, hand1X, hand1Y, 3.7, 3.4, bodyCol);
 
     ctx.restore();
   }
 
-  // Пластичный главный герой (белая голова, тёмная форма, зелёная плазменная пушка)
+  // --- АНАТОМИЧЕСКИЙ ГЛАВНЫЙ ГЕРОЙ (БЕЛАЯ ГОЛОВА, КОМБИНЕЗОН, ВЫПАД, ПЛАЗМЕННАЯ ПУШКА) ---
   function drawPlayer() {
-    const walkSin = Math.sin(player.walkPhase);
-    const walkCos = Math.cos(player.walkPhase);
+    const sp = worldToScreen(player.x, player.y);
+    const dir = player.facingBlend;
     const aimCos = Math.cos(player.aimAngle);
     const aimSin = Math.sin(player.aimAngle);
-    const facingLeft = aimCos < 0;
-    const dirSign = facingLeft ? -1 : 1;
+    const s1 = Math.sin(player.walkPhase);
+    const c1 = Math.cos(player.walkPhase);
+
+    const suitMain = '#575b50';
+    const suitDark = '#41443c';
+    const bootCol = '#2a2c30';
 
     ctx.save();
-    ctx.translate(player.x, player.y);
+    ctx.translate(sp.x, sp.y);
 
     // Тень под ногами
     ctx.fillStyle = 'rgba(20, 22, 28, 0.38)';
     ctx.beginPath();
-    ctx.ellipse(0, 2, 17, 8.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2, 19, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    // Таз с боевым приседом
+    const hipX = -dir * 2 - aimCos * player.recoil * 3;
+    const hipY = -20 + player.crouch + Math.abs(s1) * 1.8;
 
-    const hipX = player.leanX * 0.4;
-    const hipY = -14 + Math.abs(walkSin) * 1.8;
+    // --- ЗАДНЯЯ ОПОРНАЯ НОГА (выпад назад как на скриншоте) ---
+    const stanceSpread = 6 + player.crouch * 0.8;
+    const foot2X = hipX - dir * stanceSpread - s1 * 9;
+    const foot2Y = 1 - Math.max(0, c1 * 3.5);
+    const knee2X = lerp(hipX, foot2X, 0.5) + dir * 4;
+    const knee2Y = lerp(hipY, foot2Y, 0.5);
+    drawLimbSegment(hipX - dir * 2, hipY, knee2X, knee2Y, 5.8, 4.8, suitDark);
+    drawLimbSegment(knee2X, knee2Y, foot2X, foot2Y - 2, 4.8, 4.2, suitDark);
+    // Ботинок
+    drawLimbSegment(foot2X - dir * 1, foot2Y, foot2X + dir * 4, foot2Y, 4.2, 3.8, bootCol);
 
-    // Гибкие ноги в тёмных брюках
-    const f1X = walkSin * 9;
-    const f1Y = 2 - Math.max(0, walkCos * 3.5);
-    const f2X = -walkSin * 9;
-    const f2Y = 2 - Math.max(0, -walkCos * 3.5);
+    // --- ПЕРЕДНЯЯ НОГА (согнутое колено вперёд) ---
+    const foot1X = hipX + dir * stanceSpread + s1 * 9;
+    const foot1Y = 2 - Math.max(0, -c1 * 3.5);
+    const knee1X = lerp(hipX, foot1X, 0.55) + dir * 7;
+    const knee1Y = lerp(hipY, foot1Y, 0.48) - 1;
+    drawLimbSegment(hipX + dir * 2, hipY, knee1X, knee1Y, 6, 5, suitMain);
+    drawLimbSegment(knee1X, knee1Y, foot1X, foot1Y - 2, 5, 4.3, suitMain);
+    drawLimbSegment(foot1X - dir * 1, foot1Y, foot1X + dir * 4, foot1Y, 4.3, 3.8, bootCol);
 
-    // Задняя нога
+    // --- ГИБКИЙ ТОРС С ПОЯСОМ ---
+    const chestX = hipX + player.spineBend * 0.7 + dir * 2;
+    const chestY = hipY - 19 + player.crouch * 0.25;
+    drawLimbSegment(hipX, hipY, chestX, chestY, 8.2, 9.6, suitMain);
+
+    // Тёмный тактический пояс на талии
+    ctx.strokeStyle = '#16181f';
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.moveTo(hipX - dirSign * 2, hipY);
-    ctx.quadraticCurveTo(hipX + f2X * 0.5, -6, f2X, f2Y);
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = '#16171d';
-    ctx.stroke();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#383b36';
+    ctx.moveTo(hipX - 7, hipY - 2);
+    ctx.lineTo(hipX + 7, hipY - 2);
     ctx.stroke();
 
-    // Передняя нога
-    ctx.beginPath();
-    ctx.moveTo(hipX + dirSign * 2, hipY);
-    ctx.quadraticCurveTo(hipX + f1X * 0.5, -6, f1X, f1Y);
-    ctx.lineWidth = 8;
-    ctx.strokeStyle = '#16171d';
-    ctx.stroke();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#4b4f47';
-    ctx.stroke();
+    // --- ПУШКА В РУКАХ ---
+    const recoilOffset = player.recoil * 6;
+    const gunStartX = chestX - aimCos * (3 + recoilOffset);
+    const gunStartY = chestY + 1 - aimSin * (2 + recoilOffset * 0.6);
+    const gunEndX = chestX + aimCos * (29 - recoilOffset);
+    const gunEndY = chestY + 1 + aimSin * (19 - recoilOffset * 0.6);
 
-    // Гибкий торс с наклоном от скорости и отдачи
-    const shoulderX = hipX + player.leanX + dirSign * 2;
-    const shoulderY = hipY - 17 + player.leanY * 0.6;
+    // Дальняя рука (от плеча к локтю и цевью)
+    const foreGripX = lerp(gunStartX, gunEndX, 0.62);
+    const foreGripY = lerp(gunStartY, gunEndY, 0.62);
+    const elbow2X = lerp(chestX + dir * 4, foreGripX, 0.5);
+    const elbow2Y = lerp(chestY - 1, foreGripY, 0.5) + 6;
+    drawLimbSegment(chestX + dir * 4, chestY - 1, elbow2X, elbow2Y, 4.2, 3.6, suitDark);
+    drawLimbSegment(elbow2X, elbow2Y, foreGripX, foreGripY, 3.6, 3.4, suitDark);
 
-    ctx.beginPath();
-    ctx.moveTo(hipX, hipY);
-    ctx.quadraticCurveTo((hipX + shoulderX) * 0.5 - dirSign * 2, (hipY + shoulderY) * 0.5, shoulderX, shoulderY);
-    ctx.lineWidth = 15;
-    ctx.strokeStyle = '#16171d';
-    ctx.stroke();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = '#4e5248';
-    ctx.stroke();
+    // --- ШЕЯ И БЕЛАЯ ГОЛОВА (с инерцией) ---
+    const headX = chestX + aimCos * 2 + player.headLagX;
+    const headY = chestY - 13 + aimSin * 1.5 + player.headLagY;
+    drawLimbSegment(chestX, chestY - 5, headX, headY + 4, 4.5, 4, '#d9dce3');
 
-    // Белая гладкая голова (как на скриншоте)
-    const headX = shoulderX + aimCos * 3;
-    const headY = shoulderY - 12 + aimSin * 2;
-
-    ctx.fillStyle = '#f2f3f7';
-    ctx.strokeStyle = '#16171d';
+    ctx.fillStyle = '#f4f5f8';
+    ctx.strokeStyle = '#16181f';
     ctx.lineWidth = 2.7;
     ctx.beginPath();
-    ctx.arc(headX, headY, 10.5, 0, Math.PI * 2);
+    ctx.arc(headX, headY, 10.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Оружие и гибкие руки, тянущиеся за прицелом
-    const gunBackX = shoulderX - aimCos * (4 + player.recoil * 5);
-    const gunBackY = shoulderY + 2 - aimSin * (3 + player.recoil * 3);
-    const gunTipX = shoulderX + aimCos * (26 - player.recoil * 4);
-    const gunTipY = shoulderY + 2 + aimSin * (18 - player.recoil * 3);
+    // --- КОРПУС ОРУЖИЯ (тёмный ресивер + кислотно-зелёный ствол) ---
+    drawLimbSegment(gunStartX, gunStartY, lerp(gunStartX, gunEndX, 0.45), lerp(gunStartY, gunEndY, 0.45), 4.6, 4.4, '#363940');
+    drawLimbSegment(lerp(gunStartX, gunEndX, 0.42), lerp(gunStartY, gunEndY, 0.42), gunEndX, gunEndY, 4.2, 3.4, '#79e625');
 
-    // Дальняя поддерживающая рука (изогнутая дуга к цевью)
-    ctx.beginPath();
-    ctx.moveTo(shoulderX + dirSign * 3, shoulderY + 1);
-    ctx.quadraticCurveTo(
-      (shoulderX + gunTipX) * 0.5,
-      shoulderY + 8,
-      (gunBackX + gunTipX) * 0.55,
-      (gunBackY + gunTipY) * 0.55
-    );
-    ctx.lineWidth = 6.5;
-    ctx.strokeStyle = '#16171d';
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#565a4f';
-    ctx.stroke();
-
-    // Корпус пушки с кислотно-зелёным энергоблоком (как на референсе)
-    ctx.beginPath();
-    ctx.moveTo(gunBackX, gunBackY);
-    ctx.lineTo(gunTipX, gunTipY);
-    ctx.lineWidth = 8.5;
-    ctx.strokeStyle = '#16171d';
-    ctx.stroke();
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = '#62a832';
-    ctx.stroke();
-
-    // Яркая зелёная плазменная вставка на стволе
-    ctx.beginPath();
-    ctx.moveTo(lerp(gunBackX, gunTipX, 0.45), lerp(gunBackY, gunTipY, 0.45));
-    ctx.lineTo(lerp(gunBackX, gunTipX, 0.92), lerp(gunBackY, gunTipY, 0.92));
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = '#9dff3b';
-    ctx.stroke();
-
-    // Ближняя рука на рукояти
-    ctx.beginPath();
-    ctx.moveTo(shoulderX - dirSign * 2, shoulderY + 2);
-    ctx.quadraticCurveTo(
-      shoulderX - dirSign * 4,
-      shoulderY + 8,
-      lerp(gunBackX, gunTipX, 0.32),
-      lerp(gunBackY, gunTipY, 0.32)
-    );
-    ctx.lineWidth = 6.8;
-    ctx.strokeStyle = '#16171d';
-    ctx.stroke();
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = '#64695c';
-    ctx.stroke();
+    // Ближняя рука (плечо -> локоть -> рукоять)
+    const rearGripX = lerp(gunStartX, gunEndX, 0.28);
+    const rearGripY = lerp(gunStartY, gunEndY, 0.28);
+    const elbow1X = chestX - dir * 5;
+    const elbow1Y = chestY + 7;
+    drawLimbSegment(chestX - dir * 3, chestY + 1, elbow1X, elbow1Y, 4.6, 3.9, suitMain);
+    drawLimbSegment(elbow1X, elbow1Y, rearGripX, rearGripY, 3.9, 3.6, suitMain);
 
     ctx.restore();
   }
 
-  // 2.5D стены и полки (верхняя крышка + передняя вертикальная грань)
+  // --- НАКЛОННЫЕ 2.5D СТЕНЫ С КОЛОННАМИ И СТЕЛЛАЖАМИ КАК НА СКРИНШОТЕ ---
   function drawWallOrShelf(w) {
-    const depth = w.type === 'shelf' ? 28 : WALL_DEPTH;
+    const h = w.type === 'shelf' ? 32 : WALL_H;
+    const p00 = worldToScreen(w.x, w.y);
+    const p10 = worldToScreen(w.x + w.w, w.y);
+    const p11 = worldToScreen(w.x + w.w, w.y + w.h);
+    const p01 = worldToScreen(w.x, w.y + w.h);
+
     ctx.lineWidth = 2.6;
-    ctx.strokeStyle = '#181920';
+    ctx.strokeStyle = '#16181f';
+    ctx.lineJoin = 'round';
 
     if (w.type === 'wall') {
-      // Передняя вертикальная стенка (темнее)
-      ctx.fillStyle = '#5e5f6e';
+      // Передняя грань
+      ctx.fillStyle = '#5c5e6e';
       ctx.beginPath();
-      ctx.rect(w.x, w.y - depth + w.h, w.w, depth);
+      ctx.moveTo(p01.x, p01.y - h);
+      ctx.lineTo(p11.x, p11.y - h);
+      ctx.lineTo(p11.x, p11.y);
+      ctx.lineTo(p01.x, p01.y);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Верхняя грань стены (светлее)
-      ctx.fillStyle = '#8b8c9c';
+      // Боковая правая грань (для объёма в перспективе)
+      ctx.fillStyle = '#484a57';
       ctx.beginPath();
-      ctx.rect(w.x, w.y - depth, w.w, w.h);
+      ctx.moveTo(p10.x, p10.y - h);
+      ctx.lineTo(p11.x, p11.y - h);
+      ctx.lineTo(p11.x, p11.y);
+      ctx.lineTo(p10.x, p10.y);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Декоративные проломы / кирпичи как на передней стене со скриншота
+      // Верхняя крышка стены
+      ctx.fillStyle = '#8b8d9e';
+      ctx.beginPath();
+      ctx.moveTo(p00.x, p00.y - h);
+      ctx.lineTo(p10.x, p10.y - h);
+      ctx.lineTo(p11.x, p11.y - h);
+      ctx.lineTo(p01.x, p01.y - h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Пролом в стене с кирпичной крошкой
       if (w.damaged) {
-        const bx = w.x + w.w * 0.28;
-        const by = w.y - depth + w.h;
-        ctx.fillStyle = '#b98b73';
+        const bx = lerp(p01.x, p11.x, 0.34);
+        const by = lerp(p01.y, p11.y, 0.34) - h;
+        ctx.fillStyle = '#c49378';
         ctx.beginPath();
         ctx.moveTo(bx, by);
-        ctx.lineTo(bx + 36, by);
-        ctx.lineTo(bx + 28, by + 15);
-        ctx.lineTo(bx + 8, by + 13);
+        ctx.lineTo(bx + 42, by);
+        ctx.lineTo(bx + 32, by + 18);
+        ctx.lineTo(bx + 9, by + 15);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
-    } else {
-      // Стеллаж / полка с зелёными колбами
-      ctx.fillStyle = '#4e505c';
-      ctx.fillRect(w.x, w.y - depth + w.h, w.w, depth);
-      ctx.strokeRect(w.x, w.y - depth + w.h, w.w, depth);
 
-      // Поперечная полка
+      // Квадратные колонны на концах стены (как на референсе)
+      if (w.pillars) {
+        const ends = [
+          { x: w.x, y: w.y },
+          { x: w.x + w.w - w.h, y: w.y + w.h - w.h }
+        ];
+        for (const ep of ends) {
+          const c00 = worldToScreen(ep.x - 3, ep.y - 3);
+          const c10 = worldToScreen(ep.x + w.h + 3, ep.y - 3);
+          const c11 = worldToScreen(ep.x + w.h + 3, ep.y + w.h + 3);
+          const c01 = worldToScreen(ep.x - 3, ep.y + w.h + 3);
+          const ph = h + 4;
+
+          ctx.fillStyle = '#555766';
+          ctx.beginPath();
+          ctx.moveTo(c01.x, c01.y - ph);
+          ctx.lineTo(c11.x, c11.y - ph);
+          ctx.lineTo(c11.x, c11.y);
+          ctx.lineTo(c01.x, c01.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#9799aa';
+          ctx.beginPath();
+          ctx.moveTo(c00.x, c00.y - ph);
+          ctx.lineTo(c10.x, c10.y - ph);
+          ctx.lineTo(c11.x, c11.y - ph);
+          ctx.lineTo(c01.x, c01.y - ph);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Стеллаж с полками и зелёными склянками
+      ctx.fillStyle = '#4e505e';
       ctx.beginPath();
-      ctx.moveTo(w.x, w.y - depth * 0.45 + w.h);
-      ctx.lineTo(w.x + w.w, w.y - depth * 0.45 + w.h);
+      ctx.moveTo(p01.x, p01.y - h);
+      ctx.lineTo(p11.x, p11.y - h);
+      ctx.lineTo(p11.x, p11.y);
+      ctx.lineTo(p01.x, p01.y);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
 
-      // Верхняя крышка
-      ctx.fillStyle = '#7c7e8c';
-      ctx.fillRect(w.x, w.y - depth, w.w, w.h);
-      ctx.strokeRect(w.x, w.y - depth, w.w, w.h);
+      // Поперечина средней полки
+      ctx.beginPath();
+      ctx.moveTo(p01.x, p01.y - h * 0.48);
+      ctx.lineTo(p11.x, p11.y - h * 0.48);
+      ctx.stroke();
 
-      // Зелёные банки/предметы на полке
+      // Верхняя крышка стеллажа
+      ctx.fillStyle = '#7e808f';
+      ctx.beginPath();
+      ctx.moveTo(p00.x, p00.y - h);
+      ctx.lineTo(p10.x, p10.y - h);
+      ctx.lineTo(p11.x, p11.y - h);
+      ctx.lineTo(p01.x, p01.y - h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Зелёные колбы на полке
       ctx.fillStyle = '#6fe33b';
-      for (let ox = w.x + 24; ox < w.x + w.w - 18; ox += 44) {
+      for (let t = 0.2; t <= 0.85; t += 0.32) {
+        const bx = lerp(p01.x, p11.x, t);
+        const by = lerp(p01.y, p11.y, t) - h * 0.48 - 4;
         ctx.beginPath();
-        ctx.arc(ox, w.y - depth + w.h * 0.5, 5, 0, Math.PI * 2);
+        ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
     }
   }
 
-  // --- СОРТИРОВКА ПО ГЛУБИНЕ (Y-SORTING ДЛЯ ПРАВИЛЬНОГО ПЕРЕКРЫТИЯ СТЕН И ПЕРСОНАЖЕЙ) ---
   function render() {
     ctx.clearRect(0, 0, W, H);
 
@@ -934,58 +968,48 @@
     ctx.translate(W * 0.5 - camera.x, H * 0.5 - camera.y);
 
     drawFloor();
-
     for (const r of ragdolls) drawRagdoll(r);
 
-    // Собираем все 2.5D объекты в единый список и сортируем по нижнему краю (Y)
-    const renderables = [];
+    // Y-сортировка для 2.5D глубины
+    const list = [];
+    for (const w of walls) list.push({ y: w.y + w.h, fn: () => drawWallOrShelf(w) });
+    for (const p of plants) list.push({ y: p.y + 4, fn: () => drawPlant(p) });
+    for (const z of zombies) list.push({ y: z.y, fn: () => drawZombie(z) });
+    list.push({ y: player.y, fn: () => drawPlayer() });
 
-    for (const w of walls) {
-      renderables.push({ sortY: w.y + w.h, draw: () => drawWallOrShelf(w) });
-    }
-    for (const p of plants) {
-      renderables.push({ sortY: p.y + 4, draw: () => drawPlant(p) });
-    }
-    for (const z of zombies) {
-      renderables.push({ sortY: z.y, draw: () => drawZombie(z) });
-    }
-    renderables.push({ sortY: player.y, draw: () => drawPlayer() });
+    list.sort((a, b) => a.y - b.y);
+    for (const item of list) item.fn();
 
-    renderables.sort((a, b) => a.sortY - b.sortY);
-    for (const item of renderables) item.draw();
-
-    // Плазменные снаряды
+    // Выстрелы
     for (const b of bullets) {
+      const sp = worldToScreen(b.x, b.y);
       ctx.save();
-      ctx.translate(b.x, b.y);
+      ctx.translate(sp.x, sp.y - 22);
       ctx.rotate(b.angle);
       ctx.fillStyle = '#b4ff4d';
-      ctx.strokeStyle = '#181920';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#16181f';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-10, -3.5, 20, 7, 3.5);
+      ctx.roundRect(-12, -3.8, 24, 7.6, 3.8);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
 
-    // Частицы попаданий и выстрелов
+    // Частицы
     for (const p of particles) {
+      const sp = worldToScreen(p.x, p.y);
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.arc(sp.x, sp.y - 20, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
 
     ctx.restore();
 
-    // --- ИНТЕРФЕЙС ВИРТУАЛЬНЫХ СТИКОВ ---
-    drawVirtualSticks();
-  }
-
-  function drawVirtualSticks() {
+    // Виртуальные стики
     for (const side of ['left', 'right']) {
       const s = sticks[side];
       const baseX = s.active ? s.startX : (side === 'left' ? 95 : W - 95);
@@ -1003,7 +1027,7 @@
       ctx.stroke();
 
       ctx.fillStyle = side === 'right'
-        ? (s.active ? 'rgba(140, 255, 26, 0.7)' : 'rgba(140, 255, 26, 0.35)')
+        ? (s.active ? 'rgba(140, 255, 26, 0.72)' : 'rgba(140, 255, 26, 0.35)')
         : (s.active ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.3)');
       ctx.beginPath();
       ctx.arc(knobX, knobY, 22, 0, Math.PI * 2);
@@ -1012,7 +1036,6 @@
     }
   }
 
-  // --- ИГРОВОЙ ЦИКЛ ---
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
