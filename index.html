@@ -1,2383 +1,1027 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#141619">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Zombie Attack — Нападение зомби</title>
-    <link rel="manifest" href="./manifest.json">
-    <link rel="apple-touch-icon" sizes="192x192" href="./icons/icon-192x192.png">
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-touch-callout: none;
-        }
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #141619;
-            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
-            touch-action: none;
-        }
-        #game-container {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #1a1d20;
-        }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-        #ui-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            width: 100%;
-            padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 10px calc(12px + env(safe-area-inset-left, 0px));
-            pointer-events: none;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 10px;
-            z-index: 10;
-        }
-        .hud-panel {
-            background: rgba(15, 18, 22, 0.84);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #f1f3f5;
-            padding: 7px 12px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            align-items: center;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-            backdrop-filter: blur(4px);
-        }
-        .hud-val { color: #ffd43b; }
-        .hud-hp { color: #69db7c; }
-        .screen-controls {
-            display: flex;
-            gap: 8px;
-            align-items: center;
-            flex-wrap: wrap;
-            justify-content: flex-end;
-        }
-        .ctrl-btn {
-            pointer-events: auto;
-            background: rgba(33, 37, 41, 0.92);
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, 0.26);
-            padding: 8px 12px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 12px;
-            font-weight: 700;
-            white-space: nowrap;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
-        }
-        .ctrl-btn:active { transform: scale(0.96); }
-        .joystick-zone {
-            position: absolute;
-            top: 0;
-            bottom: 0;
-            width: 50%;
-            height: 100%;
-            z-index: 5;
-            touch-action: none;
-        }
-        #left-zone { left: 0; }
-        #right-zone { right: 0; }
-
-        .overlay-screen {
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(circle at center, rgba(34, 42, 48, 0.96) 0%, rgba(10, 12, 14, 0.99) 100%);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            color: #fff;
-            z-index: 20;
-            pointer-events: auto;
-            text-align: center;
-            padding: calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) calc(24px + env(safe-area-inset-left, 0px));
-        }
-        .overlay-screen h1 {
-            font-size: clamp(28px, 6vw, 48px);
-            margin: 0 0 10px 0;
-            color: #ff5252;
-            text-shadow: 0 4px 18px rgba(255, 82, 82, 0.45);
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-        .overlay-screen p {
-            font-size: clamp(14px, 3vw, 17px);
-            margin: 0 0 24px 0;
-            color: #ced4da;
-            max-width: 460px;
-            line-height: 1.45;
-        }
-        .action-btn {
-            background: linear-gradient(180deg, #ff5252 0%, #c92a2a 100%);
-            color: #fff;
-            border: none;
-            padding: 14px 42px;
-            font-size: 18px;
-            font-weight: 700;
-            border-radius: 999px;
-            cursor: pointer;
-            box-shadow: 0 8px 20px rgba(201, 42, 42, 0.45);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .action-btn:active { transform: scale(0.96); }
-        .banner-msg {
-            position: absolute;
-            top: calc(56px + env(safe-area-inset-top, 0px));
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(20, 25, 30, 0.92);
-            border: 1px solid rgba(255, 212, 59, 0.6);
-            color: #ffd43b;
-            padding: 6px 16px;
-            border-radius: 20px;
-            font-size: 13px;
-            font-weight: 700;
-            z-index: 12;
-            pointer-events: none;
-            opacity: 0;
-            transition: opacity 0.25s;
-            white-space: nowrap;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Zombie Attack — 2.5D Elastic Prototype</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1c1d24;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+  </style>
 </head>
 <body>
-    <div id="game-container">
-        <canvas id="gameCanvas"></canvas>
-
-        <div id="ui-layer">
-            <div class="hud-panel">
-                <span>HP: <span id="hp-val" class="hud-hp">100</span>%</span>
-                <span>Волна: <span id="wave-val" class="hud-val">1</span></span>
-                <span>Враги: <span id="zombie-val" class="hud-val">0</span></span>
-                <span>Счёт: <span id="score-val" class="hud-val">0</span></span>
-            </div>
-            <div class="screen-controls">
-                <button id="fullscreen-btn" class="ctrl-btn">Полный экран</button>
-                <button id="orientation-btn" class="ctrl-btn">Экран: АВТО</button>
-            </div>
-        </div>
-
-        <div id="banner-msg" class="banner-msg"></div>
-
-        <div id="left-zone" class="joystick-zone"></div>
-        <div id="right-zone" class="joystick-zone"></div>
-
-        <div id="start-screen" class="overlay-screen">
-            <h1>Нападение зомби</h1>
-            <p>Левая сторона экрана — движение под пальцем. Правая сторона — прицел и автоматический огонь. Прячься за ящиками, спаси профессора и доберись до точки эвакуации.</p>
-            <button class="action-btn" id="start-btn">Начать игру</button>
-        </div>
-
-        <div id="end-screen" class="overlay-screen" style="display: none;">
-            <h1 id="end-title">Игра окончена</h1>
-            <p id="end-desc"></p>
-            <button class="action-btn" id="restart-btn">Играть снова</button>
-        </div>
-    </div>
-
-    <script>
-        (function() {
-            const gameContainer = document.getElementById('game-container');
-            const canvas = document.getElementById('gameCanvas');
-            const ctx = canvas.getContext('2d');
-            const startScreen = document.getElementById('start-screen');
-            const endScreen = document.getElementById('end-screen');
-            const endTitle = document.getElementById('end-title');
-            const endDesc = document.getElementById('end-desc');
-            const startBtn = document.getElementById('start-btn');
-            const restartBtn = document.getElementById('restart-btn');
-            const fullscreenBtn = document.getElementById('fullscreen-btn');
-            const orientBtn = document.getElementById('orientation-btn');
-            const bannerMsg = document.getElementById('banner-msg');
-
-            const ORIENT_AUTO = 0;
-            const ORIENT_LANDSCAPE = 1;
-            const ORIENT_PORTRAIT = 2;
-            const MODES = ['АВТО', 'АЛЬБОМНАЯ', 'КНИЖНАЯ'];
-            let orientationMode = ORIENT_AUTO;
-
-            const WORLD_W = 1800;
-            const WORLD_H = 1800;
-
-            let viewW = 800;
-            let viewH = 600;
-            let rotateView = false;
-
-            const player = {
-                x: WORLD_W / 2,
-                y: WORLD_H / 2,
-                radius: 14,
-                maxSpeed: 1.6,
-                hp: 100,
-                maxHp: 100,
-                angle: 0,
-                facing: 1,
-                fireInterval: 11,
-                fireTimer: 0,
-                recoil: 0,
-                muzzleFlash: 0,
-                damage: 16,
-                walkPhase: 0,
-                isMoving: false
-            };
-
-            const camera = { x: 0, y: 0 };
-            let crates = [];
-            let mazeWalls = [];
-            let zombies = [];
-            let bullets = [];
-            let shellCasings = [];
-            let particles = [];
-            let bloodDecals = [];
-            let damageTexts = [];
-            let groundCracks = [];
-            let pickups = [];
-            let professor = null;
-            let extractionPoint = null;
-
-            let wave = 1;
-            let score = 0;
-            let isRunning = false;
-            let bannerTimer = 0;
-            const keys = {};
-
-            const leftStick = { active: false, startX: 0, startY: 0, curX: 0, curY: 0, normX: 0, normY: 0, id: null };
-            const rightStick = { active: false, startX: 0, startY: 0, curX: 0, curY: 0, normX: 0, normY: 0, id: null };
-
-            let audioCtx = null;
-            function initAudio() {
-                if (!audioCtx) {
-                    const AC = window.AudioContext || window.webkitAudioContext;
-                    if (AC) audioCtx = new AC();
-                }
-                if (audioCtx && audioCtx.state === 'suspended') {
-                    audioCtx.resume().catch(function() {});
-                }
-            }
-
-            function playSound(type) {
-                if (!audioCtx) return;
-                try {
-                    const now = audioCtx.currentTime;
-                    const osc = audioCtx.createOscillator();
-                    const gain = audioCtx.createGain();
-                    osc.connect(gain);
-                    gain.connect(audioCtx.destination);
-
-                    if (type === 'shoot') {
-                        osc.type = 'sawtooth';
-                        osc.frequency.setValueAtTime(680, now);
-                        osc.frequency.exponentialRampToValueAtTime(110, now + 0.08);
-                        gain.gain.setValueAtTime(0.14, now);
-                        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.08);
-                        osc.start(now);
-                        osc.stop(now + 0.08);
-                    } else if (type === 'hit') {
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(180, now);
-                        osc.frequency.linearRampToValueAtTime(55, now + 0.07);
-                        gain.gain.setValueAtTime(0.2, now);
-                        gain.gain.linearRampToValueAtTime(0.005, now + 0.07);
-                        osc.start(now);
-                        osc.stop(now + 0.07);
-                    } else if (type === 'emerge') {
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(75, now);
-                        osc.frequency.linearRampToValueAtTime(140, now + 0.22);
-                        gain.gain.setValueAtTime(0.18, now);
-                        gain.gain.linearRampToValueAtTime(0.005, now + 0.22);
-                        osc.start(now);
-                        osc.stop(now + 0.22);
-                    } else if (type === 'pickup') {
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(520, now);
-                        osc.frequency.setValueAtTime(780, now + 0.08);
-                        gain.gain.setValueAtTime(0.2, now);
-                        gain.gain.linearRampToValueAtTime(0.005, now + 0.18);
-                        osc.start(now);
-                        osc.stop(now + 0.18);
-                    }
-                } catch (e) {}
-            }
-
-            // Предварительно отрисованные текстуры и высокодетализированные спрайт-листы в стиле 2.5D комикс-арта
-            const cache = {
-                ground: document.createElement('canvas'),
-                crate: document.createElement('canvas'),
-                camoPattern: null,
-                heroFrames: [],
-                zombieFrames: [[], [], []],
-                bossFrames: [],
-                profSprite: null
-            };
-
-            function makeOffscreen(w, h, scale, drawFn) {
-                const c = document.createElement('canvas');
-                c.width = Math.round(w * scale);
-                c.height = Math.round(h * scale);
-                const g = c.getContext('2d');
-                g.scale(scale, scale);
-                g.lineJoin = 'round';
-                g.lineCap = 'round';
-                drawFn(g);
-                return c;
-            }
-
-            function buildCamoPattern() {
-                const pCan = document.createElement('canvas');
-                pCan.width = 48;
-                pCan.height = 48;
-                const pctx = pCan.getContext('2d');
-                pctx.fillStyle = '#5a6b47';
-                pctx.fillRect(0, 0, 48, 48);
-
-                // Светлые оливковые пятна
-                pctx.fillStyle = '#788a5e';
-                pctx.beginPath();
-                pctx.ellipse(10, 10, 9, 5, 0.4, 0, Math.PI * 2);
-                pctx.ellipse(36, 28, 10, 6, -0.3, 0, Math.PI * 2);
-                pctx.ellipse(16, 40, 8, 4, 0.2, 0, Math.PI * 2);
-                pctx.fill();
-
-                // Тёмно-болотные пятна
-                pctx.fillStyle = '#2d3723';
-                pctx.beginPath();
-                pctx.ellipse(28, 12, 8, 4.5, -0.4, 0, Math.PI * 2);
-                pctx.ellipse(12, 26, 9, 5, 0.3, 0, Math.PI * 2);
-                pctx.ellipse(38, 42, 7, 4, 0.5, 0, Math.PI * 2);
-                pctx.fill();
-
-                // Песочно-хаки вкрапления
-                pctx.fillStyle = '#8b8356';
-                pctx.beginPath();
-                pctx.ellipse(24, 24, 5, 3, 0.1, 0, Math.PI * 2);
-                pctx.ellipse(6, 38, 4.5, 2.5, -0.2, 0, Math.PI * 2);
-                pctx.fill();
-
-                cache.camoPattern = ctx.createPattern(pCan, 'repeat');
-            }
-
-            function buildCharacterSprites() {
-                buildCamoPattern();
-                const SS = 3; // x3 суперсэмплинг для чётких линий как на концепт-арте
-
-                // 1. Кадры тактического штурмовика (4 фазы шага)
-                cache.heroFrames = [];
-                for (let f = 0; f < 4; f++) {
-                    const phase = (f / 4) * Math.PI * 2;
-                    const stride = f === 0 ? 0 : Math.sin(phase) * 4.5;
-                    const bob = f === 0 ? 0 : Math.abs(Math.sin(phase)) * 1.6;
-
-                    const frameCanvas = makeOffscreen(96, 112, SS, function(g) {
-                        g.translate(48, 96);
-                        const INK = '#161914';
-
-                        // Контактная тень
-                        g.fillStyle = 'rgba(18, 21, 15, 0.48)';
-                        g.beginPath();
-                        g.ellipse(0, 4, 20, 8.5, 0, 0, Math.PI * 2);
-                        g.fill();
-
-                        // --- ДАЛЬНЯЯ НОГА (левая/задняя) ---
-                        g.save();
-                        g.translate(-5 - stride * 0.65, -24);
-                        g.rotate(-stride * 0.045);
-                        // Штанина в камуфляже
-                        g.fillStyle = cache.camoPattern;
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2;
-                        g.beginPath();
-                        g.roundRect(-5.5, 0, 10.5, 19, 3);
-                        g.fill();
-                        g.stroke();
-                        // Наколенник
-                        g.fillStyle = '#2d3328';
-                        g.beginPath();
-                        g.ellipse(1.5, 9, 4.2, 3.5, 0, 0, Math.PI * 2);
-                        g.fill();
-                        g.stroke();
-                        // Берц
-                        g.fillStyle = '#232622';
-                        g.beginPath();
-                        g.roundRect(-5.5, 16, 12.5, 7.5, [2, 4, 2, 2]);
-                        g.fill();
-                        g.stroke();
-                        // Подошва
-                        g.fillStyle = '#121412';
-                        g.fillRect(-5.5, 21.5, 12.5, 2.2);
-                        g.restore();
-
-                        // --- БЛИЖНЯЯ НОГА (правая/передняя) ---
-                        g.save();
-                        g.translate(5 + stride * 0.65, -23);
-                        g.rotate(stride * 0.045);
-                        g.fillStyle = cache.camoPattern;
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2;
-                        g.beginPath();
-                        g.roundRect(-5.2, 0, 11, 19.5, 3);
-                        g.fill();
-                        g.stroke();
-                        // Набедренная кобура с пистолетом
-                        g.fillStyle = '#1f231e';
-                        g.beginPath();
-                        g.roundRect(-6.8, 2.5, 5.5, 8.5, 1.5);
-                        g.fill();
-                        g.stroke();
-                        // Наколенник
-                        g.fillStyle = '#363d30';
-                        g.beginPath();
-                        g.ellipse(1.5, 9.5, 4.5, 3.8, 0, 0, Math.PI * 2);
-                        g.fill();
-                        g.stroke();
-                        // Берц
-                        g.fillStyle = '#282c27';
-                        g.beginPath();
-                        g.roundRect(-5, 16.5, 13, 7.5, [2, 4, 2, 2]);
-                        g.fill();
-                        g.stroke();
-                        g.fillStyle = '#121412';
-                        g.fillRect(-5, 22, 13, 2.2);
-                        g.restore();
-
-                        // --- ТАКТИЧЕСКИЙ РЮКЗАК ---
-                        g.save();
-                        g.translate(-12, -46 - bob);
-                        g.fillStyle = '#536243';
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2.1;
-                        g.beginPath();
-                        g.roundRect(-8, 0, 14, 23, [6, 3, 3, 6]);
-                        g.fill();
-                        g.stroke();
-                        // Карман и стропы рюкзака
-                        g.fillStyle = '#3f4b32';
-                        g.beginPath();
-                        g.roundRect(-7, 6, 8, 12, 2.5);
-                        g.fill();
-                        g.stroke();
-                        g.beginPath();
-                        g.moveTo(-8, 11);
-                        g.lineTo(1, 11);
-                        g.stroke();
-                        g.restore();
-
-                        // --- ТОРС В КАМУФЛЯЖЕ И РАЗГРУЗКЕ ---
-                        g.save();
-                        g.translate(0, -47 - bob);
-                        // Камуфляжный китель
-                        g.fillStyle = cache.camoPattern;
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2.1;
-                        g.beginPath();
-                        g.roundRect(-11, 0, 22, 25, [7, 7, 4, 4]);
-                        g.fill();
-                        g.stroke();
-
-                        // Тёмно-оливковый тактический бронежилет
-                        g.fillStyle = '#2c3327';
-                        g.beginPath();
-                        g.roundRect(-9.5, 1.5, 19.5, 20.5, [5, 5, 3, 3]);
-                        g.fill();
-                        g.stroke();
-
-                        // Ремень и пряжка
-                        g.fillStyle = '#1b1e19';
-                        g.fillRect(-10.5, 20.5, 21, 4);
-                        g.strokeRect(-10.5, 20.5, 21, 4);
-                        g.fillStyle = '#6c757d';
-                        g.fillRect(-2.5, 20.5, 5, 4);
-
-                        // Ряд подсумков на груди и животе
-                        g.fillStyle = '#3d4636';
-                        for (let px = -7.5; px <= 3.5; px += 5.5) {
-                            g.beginPath();
-                            g.roundRect(px, 10.5, 4.6, 8.5, 1.2);
-                            g.fill();
-                            g.stroke();
-                            // Клапан подсумка
-                            g.beginPath();
-                            g.moveTo(px, 13.5);
-                            g.lineTo(px + 4.6, 13.5);
-                            g.stroke();
-                        }
-
-                        // Плечевая лямка рюкзака
-                        g.strokeStyle = '#1d2219';
-                        g.lineWidth = 3;
-                        g.beginPath();
-                        g.moveTo(-6, 1);
-                        g.lineTo(-4, 19);
-                        g.stroke();
-                        g.restore();
-
-                        // --- ГОЛОВА И ОЛИВКОВАЯ БЕЙСБОЛКА ---
-                        g.save();
-                        g.translate(1, -56 - bob);
-                        // Шея и воротник
-                        g.fillStyle = '#d49b6a';
-                        g.strokeStyle = INK;
-                        g.lineWidth = 1.9;
-                        g.beginPath();
-                        g.roundRect(-5, 3, 10, 7, 2);
-                        g.fill();
-                        g.stroke();
-
-                        // Лицо
-                        g.fillStyle = '#eab384';
-                        g.beginPath();
-                        g.arc(0, -3, 10.5, 0, Math.PI * 2);
-                        g.fill();
-                        g.stroke();
-
-                        // Ухо
-                        g.fillStyle = '#d99e6c';
-                        g.beginPath();
-                        g.arc(-9.2, -1.5, 2.8, 0, Math.PI * 2);
-                        g.fill();
-                        g.stroke();
-
-                        // Тень от козырька и сосредоточенный взгляд
-                        g.fillStyle = 'rgba(72, 42, 20, 0.25)';
-                        g.beginPath();
-                        g.ellipse(2, -4.5, 8.5, 3.2, 0.1, 0, Math.PI);
-                        g.fill();
-
-                        g.fillStyle = '#1a1817';
-                        g.beginPath();
-                        g.ellipse(3.5, -2.5, 1.4, 1.8, 0, 0, Math.PI * 2);
-                        g.ellipse(8.2, -2.5, 1.2, 1.7, 0, 0, Math.PI * 2);
-                        g.fill();
-
-                        // Брови
-                        g.strokeStyle = '#2b1e14';
-                        g.lineWidth = 1.6;
-                        g.beginPath();
-                        g.moveTo(1.8, -5.2);
-                        g.lineTo(5.2, -4.5);
-                        g.moveTo(6.8, -4.5);
-                        g.lineTo(9.8, -5.0);
-                        g.stroke();
-
-                        // Купол оливковой бейсболки
-                        g.fillStyle = '#687849';
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2;
-                        g.beginPath();
-                        g.arc(-0.5, -5.5, 11, Math.PI * 0.96, Math.PI * 2.04);
-                        g.closePath();
-                        g.fill();
-                        g.stroke();
-
-                        // Шов сегмента бейсболки и пуговка сверху
-                        g.lineWidth = 1.2;
-                        g.beginPath();
-                        g.moveTo(-1, -16.5);
-                        g.quadraticCurveTo(2.5, -11, 3, -6);
-                        g.stroke();
-
-                        // Козырёк бейсболки вперёд
-                        g.fillStyle = '#56643b';
-                        g.lineWidth = 2;
-                        g.beginPath();
-                        g.moveTo(1, -7.2);
-                        g.quadraticCurveTo(13, -8.5, 17.5, -4.2);
-                        g.quadraticCurveTo(12, -3.2, 1, -4.8);
-                        g.closePath();
-                        g.fill();
-                        g.stroke();
-                        g.restore();
-                    });
-                    cache.heroFrames.push(frameCanvas);
-                }
-
-                // 2. Ортогональные зомби (3 варианта одежды/кожи x 4 кадра шага)
-                const zPalettes = [
-                    { skin: '#74a868', skinDark: '#4f7a46', shirt: '#596e5c', pants: '#2f383d' },
-                    { skin: '#86b569', skinDark: '#5b8244', shirt: '#495464', pants: '#2b2d33' },
-                    { skin: '#6ca175', skinDark: '#47704e', shirt: '#6b6352', pants: '#343638' }
-                ];
-
-                for (let v = 0; v < 3; v++) {
-                    const pal = zPalettes[v];
-                    cache.zombieFrames[v] = [];
-                    for (let f = 0; f < 4; f++) {
-                        const phase = (f / 4) * Math.PI * 2;
-                        const stride = Math.sin(phase) * 4;
-                        const bob = Math.abs(Math.sin(phase)) * 1.5;
-
-                        const zCan = makeOffscreen(80, 96, SS, function(g) {
-                            g.translate(40, 82);
-                            const INK = '#151914';
-
-                            // Тень
-                            g.fillStyle = 'rgba(18, 21, 15, 0.45)';
-                            g.beginPath();
-                            g.ellipse(0, 3, 17, 7.5, 0, 0, Math.PI * 2);
-                            g.fill();
-
-                            // Ноги в рваных штанах
-                            g.fillStyle = pal.pants;
-                            g.strokeStyle = INK;
-                            g.lineWidth = 1.9;
-                            // Дальняя нога
-                            g.beginPath();
-                            g.roundRect(-6.5 - stride * 0.6, -21, 6.5, 18, 2.5);
-                            g.fill();
-                            g.stroke();
-                            // Ближняя нога
-                            g.beginPath();
-                            g.roundRect(1 + stride * 0.6, -20, 6.8, 18, 2.5);
-                            g.fill();
-                            g.stroke();
-
-                            // Босые/рваные ступни
-                            g.fillStyle = pal.skinDark;
-                            g.beginPath();
-                            g.roundRect(-6.5 - stride * 0.6, -5, 8.5, 4.5, 2);
-                            g.roundRect(1 + stride * 0.6, -4, 9, 4.5, 2);
-                            g.fill();
-                            g.stroke();
-
-                            // Сутулый торс в рваной одежде
-                            g.save();
-                            g.translate(0, -42 - bob);
-                            g.rotate(0.08);
-                            g.fillStyle = pal.shirt;
-                            g.strokeStyle = INK;
-                            g.lineWidth = 2;
-                            g.beginPath();
-                            g.roundRect(-10, 0, 20, 23, [7, 7, 3, 3]);
-                            g.fill();
-                            g.stroke();
-
-                            // Прорехи на одежде с кожей зомби
-                            g.fillStyle = pal.skin;
-                            g.beginPath();
-                            g.ellipse(3, 11, 3.5, 2, 0.3, 0, Math.PI * 2);
-                            g.fill();
-                            g.restore();
-
-                            // Голова зомби
-                            g.save();
-                            g.translate(2, -50 - bob);
-                            g.fillStyle = pal.skin;
-                            g.strokeStyle = INK;
-                            g.lineWidth = 2;
-                            g.beginPath();
-                            g.arc(0, 0, 9.8, 0, Math.PI * 2);
-                            g.fill();
-                            g.stroke();
-
-                            // Тёмные круги под глазами и безумные глаза
-                            g.fillStyle = pal.skinDark;
-                            g.beginPath();
-                            g.arc(2.5, -1, 3.2, 0, Math.PI * 2);
-                            g.arc(7.2, -1, 2.8, 0, Math.PI * 2);
-                            g.fill();
-
-                            g.fillStyle = '#fff9db';
-                            g.beginPath();
-                            g.arc(2.8, -1.2, 2.1, 0, Math.PI * 2);
-                            g.arc(7.3, -1.2, 1.9, 0, Math.PI * 2);
-                            g.fill();
-
-                            g.fillStyle = '#111';
-                            g.beginPath();
-                            g.arc(3.2, -1.2, 0.9, 0, Math.PI * 2);
-                            g.arc(7.6, -1.2, 0.8, 0, Math.PI * 2);
-                            g.fill();
-
-                            // Приоткрытый рот
-                            g.fillStyle = '#2b1414';
-                            g.beginPath();
-                            g.ellipse(5, 4.5, 3.2, 2, 0, 0, Math.PI * 2);
-                            g.fill();
-                            g.stroke();
-                            g.restore();
-                        });
-                        cache.zombieFrames[v].push(zCan);
-                    }
-                }
-
-                // 3. Крупный красный бронированный босс (4 кадра шага)
-                cache.bossFrames = [];
-                for (let f = 0; f < 4; f++) {
-                    const phase = (f / 4) * Math.PI * 2;
-                    const stride = Math.sin(phase) * 5;
-                    const bob = Math.abs(Math.sin(phase)) * 2.2;
-
-                    const bCan = makeOffscreen(136, 152, SS, function(g) {
-                        g.translate(68, 134);
-                        const INK = '#1a0606';
-
-                        // Мощная тень
-                        g.fillStyle = 'rgba(18, 12, 12, 0.52)';
-                        g.beginPath();
-                        g.ellipse(0, 4, 30, 12.5, 0, 0, Math.PI * 2);
-                        g.fill();
-
-                        // Ноги в красной силовой броне
-                        for (let side = -1; side <= 1; side += 2) {
-                            const sOff = side * stride * 0.65;
-                            g.save();
-                            g.translate(side * 11 + sOff, -36);
-                            g.fillStyle = '#9e1c1c';
-                            g.strokeStyle = INK;
-                            g.lineWidth = 2.4;
-                            g.beginPath();
-                            g.roundRect(-8, 0, 16, 27, 5);
-                            g.fill();
-                            g.stroke();
-
-                            // Наколенник брони
-                            g.fillStyle = '#c92a2a';
-                            g.beginPath();
-                            g.roundRect(-7, 9, 14, 9, 3);
-                            g.fill();
-                            g.stroke();
-
-                            // Тяжёлый бронированный ботинок
-                            g.fillStyle = '#5c1010';
-                            g.beginPath();
-                            g.roundRect(-8.5, 24, 18, 10, [3, 6, 3, 3]);
-                            g.fill();
-                            g.stroke();
-                            g.restore();
-                        }
-
-                        // Массивный бронированный торс
-                        g.save();
-                        g.translate(0, -78 - bob);
-                        g.fillStyle = '#b51f1f';
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2.6;
-                        g.beginPath();
-                        g.roundRect(-22, 0, 44, 44, [14, 14, 8, 8]);
-                        g.fill();
-                        g.stroke();
-
-                        // Грудные бронепластины
-                        g.fillStyle = '#d62828';
-                        g.beginPath();
-                        g.roundRect(-17, 5, 15.5, 16, 4);
-                        g.roundRect(1.5, 5, 15.5, 16, 4);
-                        g.fill();
-                        g.stroke();
-
-                        // Сегменты пресса и пояс
-                        g.fillStyle = '#871414';
-                        g.beginPath();
-                        g.roundRect(-13, 23, 26, 12, 3);
-                        g.fill();
-                        g.stroke();
-                        g.beginPath();
-                        g.moveTo(-13, 29);
-                        g.lineTo(13, 29);
-                        g.stroke();
-
-                        // Огромные многослойные наплечники
-                        for (let side = -1; side <= 1; side += 2) {
-                            g.save();
-                            g.translate(side * 24, 9);
-                            g.fillStyle = '#c92a2a';
-                            g.beginPath();
-                            g.roundRect(-10, -8, 20, 24, 9);
-                            g.fill();
-                            g.stroke();
-                            // Ребро жёсткости на наплечнике
-                            g.fillStyle = '#871414';
-                            g.beginPath();
-                            g.roundRect(-7, -2, 14, 6, 2);
-                            g.fill();
-                            g.stroke();
-                            g.restore();
-                        }
-                        g.restore();
-
-                        // Голова-череп мутанта босса
-                        g.save();
-                        g.translate(0, -86 - bob);
-                        g.fillStyle = '#8d9986';
-                        g.strokeStyle = INK;
-                        g.lineWidth = 2.3;
-                        g.beginPath();
-                        g.arc(0, 0, 14.5, 0, Math.PI * 2);
-                        g.fill();
-                        g.stroke();
-
-                        // Красный гребень-пластина на лбу
-                        g.fillStyle = '#c92a2a';
-                        g.beginPath();
-                        g.roundRect(-5, -14, 10, 10, 3);
-                        g.fill();
-                        g.stroke();
-
-                        // Светящиеся красные глаза
-                        g.fillStyle = '#ff2a2a';
-                        g.beginPath();
-                        g.ellipse(-5, -1, 3.2, 2.1, -0.2, 0, Math.PI * 2);
-                        g.ellipse(5, -1, 3.2, 2.1, 0.2, 0, Math.PI * 2);
-                        g.fill();
-                        g.stroke();
-
-                        // Оскал с зубами
-                        g.fillStyle = '#1f0808';
-                        g.beginPath();
-                        g.roundRect(-7.5, 4.5, 15, 6.5, 2.5);
-                        g.fill();
-                        g.stroke();
-                        g.fillStyle = '#f8f9fa';
-                        for (let tx = -5.5; tx <= 4; tx += 3.2) {
-                            g.fillRect(tx, 5, 2, 2.5);
-                            g.fillRect(tx, 8, 2, 2.5);
-                        }
-                        g.restore();
-                    });
-                    cache.bossFrames.push(bCan);
-                }
-
-                // 4. Профессор в белом халате с золотым свечением (как справа на концепт-арте)
-                cache.profSprite = makeOffscreen(96, 116, SS, function(g) {
-                    g.translate(48, 98);
-                    const INK = '#1b1e23';
-
-                    // Тёплое золотое свечение вокруг фигуры
-                    const aura = g.createRadialGradient(0, -40, 8, 0, -40, 44);
-                    aura.addColorStop(0, 'rgba(255, 212, 59, 0.55)');
-                    aura.addColorStop(0.65, 'rgba(255, 193, 7, 0.22)');
-                    aura.addColorStop(1, 'rgba(255, 193, 7, 0)');
-                    g.fillStyle = aura;
-                    g.beginPath();
-                    g.arc(0, -40, 44, 0, Math.PI * 2);
-                    g.fill();
-
-                    // Контактная тень
-                    g.fillStyle = 'rgba(18, 21, 15, 0.45)';
-                    g.beginPath();
-                    g.ellipse(0, 4, 18, 7.5, 0, 0, Math.PI * 2);
-                    g.fill();
-
-                    // Брюки и туфли
-                    g.fillStyle = '#343a40';
-                    g.strokeStyle = INK;
-                    g.lineWidth = 2;
-                    g.beginPath();
-                    g.roundRect(-7.5, -24, 6.5, 21, 2);
-                    g.roundRect(1, -24, 6.5, 21, 2);
-                    g.fill();
-                    g.stroke();
-
-                    g.fillStyle = '#18191c';
-                    g.beginPath();
-                    g.roundRect(-8, -5, 8.5, 5, 2);
-                    g.roundRect(1, -5, 8.5, 5, 2);
-                    g.fill();
-                    g.stroke();
-
-                    // Голубая рубашка и галстук под халатом
-                    g.fillStyle = '#74c0fc';
-                    g.beginPath();
-                    g.roundRect(-8, -48, 16, 26, 3);
-                    g.fill();
-                    g.stroke();
-
-                    g.fillStyle = '#1971c2';
-                    g.beginPath();
-                    g.moveTo(0, -45);
-                    g.lineTo(-2, -33);
-                    g.lineTo(0, -30);
-                    g.lineTo(2, -33);
-                    g.closePath();
-                    g.fill();
-
-                    // Длинный белый лабораторный халат
-                    g.fillStyle = '#f8f9fa';
-                    g.beginPath();
-                    g.moveTo(-11, -48);
-                    g.lineTo(-2, -48);
-                    g.lineTo(-2, -16);
-                    g.lineTo(-13, -16);
-                    g.closePath();
-                    g.fill();
-                    g.stroke();
-
-                    g.beginPath();
-                    g.moveTo(2, -48);
-                    g.lineTo(11, -48);
-                    g.lineTo(13, -16);
-                    g.lineTo(2, -16);
-                    g.closePath();
-                    g.fill();
-                    g.stroke();
-
-                    // Руки в рукавах халата
-                    g.fillStyle = '#f1f3f5';
-                    g.beginPath();
-                    g.roundRect(-15.5, -46, 5.5, 18, 2.5);
-                    g.roundRect(10, -46, 5.5, 18, 2.5);
-                    g.fill();
-                    g.stroke();
-
-                    g.fillStyle = '#f1be94';
-                    g.beginPath();
-                    g.arc(-12.8, -26.5, 3, 0, Math.PI * 2);
-                    g.arc(12.8, -26.5, 3, 0, Math.PI * 2);
-                    g.fill();
-                    g.stroke();
-
-                    // Голова профессора
-                    g.fillStyle = '#f3c39b';
-                    g.beginPath();
-                    g.arc(0, -57, 10.5, 0, Math.PI * 2);
-                    g.fill();
-                    g.stroke();
-
-                    // Седая причёска
-                    g.fillStyle = '#ced4da';
-                    g.beginPath();
-                    g.arc(0, -60, 10.8, Math.PI * 0.92, Math.PI * 2.08);
-                    g.quadraticCurveTo(6, -63, 0, -64);
-                    g.quadraticCurveTo(-6, -63, -10.5, -58);
-                    g.fill();
-                    g.stroke();
-
-                    // Очки в тёмной оправе
-                    g.fillStyle = 'rgba(231, 245, 255, 0.75)';
-                    g.lineWidth = 1.7;
-                    g.beginPath();
-                    g.roundRect(-7.5, -59.5, 6.2, 4.5, 1.2);
-                    g.roundRect(1.3, -59.5, 6.2, 4.5, 1.2);
-                    g.fill();
-                    g.stroke();
-                    g.beginPath();
-                    g.moveTo(-1.3, -57.5);
-                    g.lineTo(1.3, -57.5);
-                    g.stroke();
-                });
-            }
-
-            function buildTextures() {
-                buildCharacterSprites();
-
-                // Текстура земли в стиле концепт-арта: оливково-коричневый грунт с трещинами, галькой и травой
-                cache.ground.width = 512;
-                cache.ground.height = 512;
-                const gctx = cache.ground.getContext('2d');
-
-                gctx.fillStyle = '#626138';
-                gctx.fillRect(0, 0, 512, 512);
-
-                const patches = [
-                    'rgba(84, 83, 47, 0.45)',
-                    'rgba(110, 107, 62, 0.35)',
-                    'rgba(68, 67, 38, 0.4)'
-                ];
-                for (let i = 0; i < 30; i++) {
-                    const px = Math.random() * 512;
-                    const py = Math.random() * 512;
-                    const rad = 28 + Math.random() * 50;
-                    const pg = gctx.createRadialGradient(px, py, 4, px, py, rad);
-                    pg.addColorStop(0, patches[i % patches.length]);
-                    pg.addColorStop(1, 'rgba(98, 97, 56, 0)');
-                    gctx.save();
-                    gctx.translate(px, py);
-                    gctx.scale(1.3, 0.75);
-                    gctx.fillStyle = pg;
-                    gctx.beginPath();
-                    gctx.arc(0, 0, rad, 0, Math.PI * 2);
-                    gctx.fill();
-                    gctx.restore();
-                }
-
-                // Тонкие тёмные трещины грунта
-                gctx.strokeStyle = 'rgba(34, 33, 18, 0.52)';
-                gctx.lineWidth = 1.4;
-                for (let i = 0; i < 24; i++) {
-                    let cx = Math.random() * 512;
-                    let cy = Math.random() * 512;
-                    let ang = Math.random() * Math.PI * 2;
-                    gctx.beginPath();
-                    gctx.moveTo(cx, cy);
-                    for (let s = 0; s < 4; s++) {
-                        ang += (Math.random() - 0.5) * 1.1;
-                        cx += Math.cos(ang) * (9 + Math.random() * 10);
-                        cy += Math.sin(ang) * (9 + Math.random() * 10);
-                        gctx.lineTo(cx, cy);
-                    }
-                    gctx.stroke();
-                }
-
-                // Галька с чёрным контуром как на концепт-арте
-                for (let i = 0; i < 38; i++) {
-                    const sx = Math.random() * 512;
-                    const sy = Math.random() * 512;
-                    const sr = 2.4 + Math.random() * 3.6;
-
-                    gctx.fillStyle = 'rgba(24, 24, 14, 0.38)';
-                    gctx.beginPath();
-                    gctx.ellipse(sx + 1, sy + 1.8, sr * 1.25, sr * 0.75, 0.15, 0, Math.PI * 2);
-                    gctx.fill();
-
-                    gctx.fillStyle = i % 2 === 0 ? '#85846e' : '#706f5c';
-                    gctx.strokeStyle = '#252518';
-                    gctx.lineWidth = 1.1;
-                    gctx.beginPath();
-                    gctx.ellipse(sx, sy, sr * 1.2, sr * 0.72, 0.15, 0, Math.PI * 2);
-                    gctx.fill();
-                    gctx.stroke();
-                }
-
-                // Пучки травы с чёрной обводкой
-                for (let i = 0; i < 48; i++) {
-                    const gx = Math.random() * 512;
-                    const gy = Math.random() * 512;
-                    gctx.fillStyle = '#5e7337';
-                    gctx.strokeStyle = '#222814';
-                    gctx.lineWidth = 1.1;
-                    gctx.beginPath();
-                    gctx.moveTo(gx - 4, gy);
-                    gctx.lineTo(gx - 6, gy - 7);
-                    gctx.lineTo(gx - 2, gy - 3);
-                    gctx.lineTo(gx, gy - 9);
-                    gctx.lineTo(gx + 2, gy - 3);
-                    gctx.lineTo(gx + 6, gy - 7);
-                    gctx.lineTo(gx + 4, gy);
-                    gctx.closePath();
-                    gctx.fill();
-                    gctx.stroke();
-                }
-
-                // Деревянный ящик с чёткой обводкой
-                cache.crate.width = 44;
-                cache.crate.height = 44;
-                const cctx = cache.crate.getContext('2d');
-
-                cctx.fillStyle = '#7c5832';
-                cctx.fillRect(1, 1, 42, 42);
-
-                const topGrad = cctx.createLinearGradient(2, 2, 42, 26);
-                topGrad.addColorStop(0, '#9c7143');
-                topGrad.addColorStop(1, '#7d5832');
-                cctx.fillStyle = topGrad;
-                cctx.fillRect(2, 2, 40, 25);
-
-                cctx.fillStyle = '#5e4022';
-                cctx.fillRect(2, 27, 40, 15);
-
-                cctx.strokeStyle = '#1e160d';
-                cctx.lineWidth = 2;
-                cctx.strokeRect(1.5, 1.5, 41, 41);
-
-                cctx.lineWidth = 1.5;
-                cctx.beginPath();
-                cctx.moveTo(2, 27);
-                cctx.lineTo(42, 27);
-                cctx.moveTo(5, 5);
-                cctx.lineTo(39, 24);
-                cctx.moveTo(5, 30);
-                cctx.lineTo(39, 40);
-                cctx.stroke();
-
-                cctx.strokeRect(5, 5, 34, 19);
-            }
-
-            function showBanner(text) {
-                bannerMsg.textContent = text;
-                bannerMsg.style.opacity = '1';
-                bannerTimer = 180;
-            }
-
-            function isFullscreenSupported() {
-                return Boolean(
-                    gameContainer &&
-                    typeof gameContainer.requestFullscreen === 'function' &&
-                    document.fullscreenEnabled !== false
-                );
-            }
-
-            function syncFullscreenButton() {
-                if (!fullscreenBtn) return;
-                if (!isFullscreenSupported()) {
-                    fullscreenBtn.textContent = 'Во весь экран недоступно';
-                    fullscreenBtn.disabled = true;
-                    fullscreenBtn.style.opacity = '0.6';
-                    return;
-                }
-                fullscreenBtn.disabled = false;
-                fullscreenBtn.style.opacity = '1';
-                fullscreenBtn.textContent = document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран';
-            }
-
-            function toggleFullscreen() {
-                if (!isFullscreenSupported()) {
-                    showBanner('Полноэкранный режим не поддерживается браузером');
-                    return;
-                }
-                if (!document.fullscreenElement) {
-                    gameContainer.requestFullscreen().catch(function() {
-                        showBanner('Не удалось включить полноэкранный режим');
-                    });
-                } else if (typeof document.exitFullscreen === 'function') {
-                    document.exitFullscreen().catch(function() {});
-                }
-            }
-
-            document.addEventListener('fullscreenchange', function() {
-                syncFullscreenButton();
-                resize();
-                setTimeout(resize, 120);
+<canvas id="game"></canvas>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // --- УТИЛИТЫ ---
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+
+  // Плавная интерполяция угла
+  function lerpAngle(a, b, t) {
+    let diff = b - a;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    return a + diff * t;
+  }
+
+  // --- КАРТА И СТЕНЫ В СТИЛЕ СКРИНШОТА (2.5D ОРТОГОНАЛЬНАЯ ПРОЕКЦИЯ) ---
+  const WALL_DEPTH = 44; // Видимая высота фронтальной грани стены
+  const world = {
+    width: 1400,
+    height: 1100
+  };
+
+  // Стены (x, y, w, h — основание коллизии на полу)
+  const walls = [
+    // Внешний периметр
+    { x: 0, y: 0, w: 1400, h: 36, type: 'wall' },
+    { x: 0, y: 1064, w: 1400, h: 36, type: 'wall' },
+    { x: 0, y: 0, w: 36, h: 1100, type: 'wall' },
+    { x: 1364, y: 0, w: 36, h: 1100, type: 'wall' },
+
+    // Внутренние перегородки-коридоры как на референсе
+    { x: 180, y: 220, w: 460, h: 32, type: 'wall', damaged: true },
+    { x: 640, y: 130, w: 32, h: 122, type: 'wall' },
+
+    { x: 240, y: 470, w: 680, h: 32, type: 'wall' },
+    { x: 920, y: 360, w: 32, h: 142, type: 'wall' },
+
+    { x: 140, y: 740, w: 540, h: 32, type: 'wall', damaged: true },
+    { x: 820, y: 740, w: 380, h: 32, type: 'wall' },
+
+    // Стеллажи / полки (низкие препятствия)
+    { x: 360, y: 375, w: 150, h: 38, type: 'shelf' },
+    { x: 520, y: 375, w: 150, h: 38, type: 'shelf' },
+    { x: 390, y: 650, w: 160, h: 38, type: 'shelf' }
+  ];
+
+  // Декоративные трещины/пятна на полу и растения
+  const floorSpots = [
+    { x: 310, y: 300, r: 28 },
+    { x: 760, y: 550, r: 35 },
+    { x: 990, y: 640, r: 42 },
+    { x: 520, y: 860, r: 30 },
+    { x: 1050, y: 280, r: 36 }
+  ];
+
+  const plants = [
+    { x: 230, y: 425 },
+    { x: 875, y: 425 },
+    { x: 195, y: 695 }
+  ];
+
+  // --- ИГРОК (ПЛАСТИЧНЫЙ ПЕРСОНАЖ) ---
+  const player = {
+    x: 420,
+    y: 590,
+    vx: 0,
+    vy: 0,
+    radius: 18,
+    speed: 245,
+    aimAngle: 0,
+    bodyAngle: 0,
+    leanX: 0,
+    leanY: 0,
+    walkPhase: 0,
+    recoil: 0,
+    fireTimer: 0,
+    hp: 100
+  };
+
+  // --- ЗОМБИ И СНАРЯДЫ ---
+  const zombies = [];
+  const bullets = [];
+  const particles = [];
+  const ragdolls = []; // Поверженные серые тела как на скриншоте
+
+  function spawnZombie() {
+    const spawnPoints = [
+      { x: 1120, y: 560 },
+      { x: 1180, y: 620 },
+      { x: 1080, y: 640 },
+      { x: 1220, y: 240 },
+      { x: 1150, y: 880 },
+      { x: 240, y: 920 }
+    ];
+    const sp = spawnPoints[Math.floor(Math.random() * spawnPoints.length)];
+    zombies.push({
+      x: sp.x + (Math.random() - 0.5) * 60,
+      y: sp.y + (Math.random() - 0.5) * 60,
+      vx: 0,
+      vy: 0,
+      radius: 17,
+      speed: 95 + Math.random() * 45,
+      hp: 3,
+      phase: Math.random() * Math.PI * 2,
+      wobble: 0.8 + Math.random() * 0.5,
+      hitFlash: 0,
+      angle: Math.PI
+    });
+  }
+
+  for (let i = 0; i < 9; i++) spawnZombie();
+
+  // --- ВИРТУАЛЬНЫЕ ДВОЙНЫЕ СТИКИ + КЛАВИАТУРА/МЫШЬ ---
+  const sticks = {
+    left: { active: false, id: null, startX: 0, startY: 0, x: 0, y: 0, dx: 0, dy: 0 },
+    right: { active: false, id: null, startX: 0, startY: 0, x: 0, y: 0, dx: 0, dy: 0 }
+  };
+
+  const keys = {};
+  const mouse = { x: W / 2, y: H / 2, down: false, active: false };
+
+  window.addEventListener('keydown', e => { keys[e.code] = true; });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  canvas.addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+  });
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 0) {
+      mouse.down = true;
+      mouse.active = true;
+    }
+  });
+  window.addEventListener('mouseup', () => { mouse.down = false; });
+
+  canvas.addEventListener('touchstart', e => {
+    mouse.active = false;
+    for (const t of e.changedTouches) {
+      if (t.clientX < W * 0.5 && !sticks.left.active) {
+        sticks.left = {
+          active: true, id: t.identifier,
+          startX: t.clientX, startY: t.clientY,
+          x: t.clientX, y: t.clientY, dx: 0, dy: 0
+        };
+      } else if (t.clientX >= W * 0.5 && !sticks.right.active) {
+        sticks.right = {
+          active: true, id: t.identifier,
+          startX: t.clientX, startY: t.clientY,
+          x: t.clientX, y: t.clientY, dx: 0, dy: 0
+        };
+      }
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', e => {
+    const maxR = 48;
+    for (const t of e.changedTouches) {
+      for (const side of ['left', 'right']) {
+        const s = sticks[side];
+        if (s.active && s.id === t.identifier) {
+          const rx = t.clientX - s.startX;
+          const ry = t.clientY - s.startY;
+          const d = Math.hypot(rx, ry);
+          const clamped = Math.min(d, maxR);
+          const ang = Math.atan2(ry, rx);
+          s.x = s.startX + Math.cos(ang) * clamped;
+          s.y = s.startY + Math.sin(ang) * clamped;
+          s.dx = d > 6 ? (Math.cos(ang) * clamped) / maxR : 0;
+          s.dy = d > 6 ? (Math.sin(ang) * clamped) / maxR : 0;
+        }
+      }
+    }
+  }, { passive: false });
+
+  function endTouches(e) {
+    for (const t of e.changedTouches) {
+      for (const side of ['left', 'right']) {
+        if (sticks[side].active && sticks[side].id === t.identifier) {
+          sticks[side].active = false;
+          sticks[side].id = null;
+          sticks[side].dx = 0;
+          sticks[side].dy = 0;
+        }
+      }
+    }
+  }
+  canvas.addEventListener('touchend', endTouches);
+  canvas.addEventListener('touchcancel', endTouches);
+
+  // --- КОЛЛИЗИИ КРУГ — ПРЯМОУГОЛЬНИК ---
+  function resolveWallCollisions(entity) {
+    for (const w of walls) {
+      const closestX = clamp(entity.x, w.x, w.x + w.w);
+      const closestY = clamp(entity.y, w.y, w.y + w.h);
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const d = Math.hypot(dx, dy);
+      if (d < entity.radius) {
+        if (d > 0.0001) {
+          const overlap = entity.radius - d;
+          entity.x += (dx / d) * overlap;
+          entity.y += (dy / d) * overlap;
+        } else {
+          entity.y += entity.radius;
+        }
+      }
+    }
+  }
+
+  function bulletHitsWall(bx, by) {
+    for (const w of walls) {
+      if (bx >= w.x && bx <= w.x + w.w && by >= w.y && by <= w.y + w.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // --- ВЫСТРЕЛ ПЛАЗМЕННОЙ / КИСЛОТНОЙ ВИНТОВКОЙ (КАК НА СКРИНШОТЕ) ---
+  function shoot() {
+    const muzzleDist = 30;
+    const bx = player.x + Math.cos(player.aimAngle) * muzzleDist;
+    const by = player.y - 14 + Math.sin(player.aimAngle) * muzzleDist * 0.75;
+
+    bullets.push({
+      x: bx,
+      y: by,
+      vx: Math.cos(player.aimAngle) * 760,
+      vy: Math.sin(player.aimAngle) * 760,
+      angle: player.aimAngle,
+      life: 0.75
+    });
+
+    player.recoil = 1;
+    player.fireTimer = 0.13;
+
+    // Вспышка у ствола
+    for (let i = 0; i < 5; i++) {
+      const a = player.aimAngle + (Math.random() - 0.5) * 0.7;
+      const spd = 80 + Math.random() * 140;
+      particles.push({
+        x: bx, y: by,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 3 + Math.random() * 3,
+        color: '#7dff4d',
+        life: 0.16,
+        maxLife: 0.16
+      });
+    }
+  }
+
+  // --- КАМЕРА ---
+  const camera = { x: player.x, y: player.y };
+
+  // --- ОБНОВЛЕНИЕ ЛОГИКИ ---
+  let lastTime = performance.now();
+  let spawnCooldown = 1.8;
+
+  function update(dt) {
+    // 1. Вектор движения
+    let moveX = sticks.left.dx;
+    let moveY = sticks.left.dy;
+    if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+    if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+    const mLen = Math.hypot(moveX, moveY);
+    if (mLen > 1) {
+      moveX /= mLen;
+      moveY /= mLen;
+    }
+
+    // Плавный разгон/торможение для пластичности
+    const targetVx = moveX * player.speed;
+    const targetVy = moveY * player.speed;
+    player.vx = lerp(player.vx, targetVx, 1 - Math.exp(-14 * dt));
+    player.vy = lerp(player.vy, targetVy, 1 - Math.exp(-14 * dt));
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    resolveWallCollisions(player);
+
+    // Пружинный наклон корпуса в сторону движения + отдача
+    const targetLeanX = (player.vx / player.speed) * 6 - Math.cos(player.aimAngle) * player.recoil * 5;
+    const targetLeanY = (player.vy / player.speed) * 4 - Math.sin(player.aimAngle) * player.recoil * 3;
+    player.leanX = lerp(player.leanX, targetLeanX, 1 - Math.exp(-16 * dt));
+    player.leanY = lerp(player.leanY, targetLeanY, 1 - Math.exp(-16 * dt));
+    player.recoil = lerp(player.recoil, 0, 1 - Math.exp(-18 * dt));
+
+    // Шаг ног
+    const speedMag = Math.hypot(player.vx, player.vy);
+    if (speedMag > 12) {
+      player.walkPhase += (speedMag / player.speed) * 13 * dt;
+      player.bodyAngle = lerpAngle(player.bodyAngle, Math.atan2(player.vy, player.vx), 1 - Math.exp(-12 * dt));
+    } else {
+      player.walkPhase = lerp(player.walkPhase, Math.round(player.walkPhase / Math.PI) * Math.PI, 1 - Math.exp(-10 * dt));
+    }
+
+    // 2. Прицеливание и стрельба
+    let shooting = false;
+    if (sticks.right.active && (Math.abs(sticks.right.dx) > 0.12 || Math.abs(sticks.right.dy) > 0.12)) {
+      const targetAim = Math.atan2(sticks.right.dy, sticks.right.dx);
+      player.aimAngle = lerpAngle(player.aimAngle, targetAim, 1 - Math.exp(-20 * dt));
+      shooting = true;
+    } else if (mouse.active) {
+      const screenX = player.x - camera.x + W * 0.5;
+      const screenY = player.y - 16 - camera.y + H * 0.5;
+      const targetAim = Math.atan2(mouse.y - screenY, mouse.x - screenX);
+      player.aimAngle = lerpAngle(player.aimAngle, targetAim, 1 - Math.exp(-22 * dt));
+      if (mouse.down) shooting = true;
+    } else if (speedMag > 20) {
+      player.aimAngle = lerpAngle(player.aimAngle, player.bodyAngle, 1 - Math.exp(-10 * dt));
+    }
+
+    player.fireTimer -= dt;
+    if (shooting && player.fireTimer <= 0) {
+      shoot();
+    }
+
+    // 3. Пули
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+
+      if (b.life <= 0 || bulletHitsWall(b.x, b.y)) {
+        for (let k = 0; k < 4; k++) {
+          const a = Math.random() * Math.PI * 2;
+          particles.push({
+            x: b.x, y: b.y,
+            vx: Math.cos(a) * 90, vy: Math.sin(a) * 90,
+            r: 3, color: '#9dff6b', life: 0.18, maxLife: 0.18
+          });
+        }
+        bullets.splice(i, 1);
+        continue;
+      }
+
+      // Попадание по зомби
+      for (let j = zombies.length - 1; j >= 0; j--) {
+        const z = zombies[j];
+        if (dist(b.x, b.y - 12, z.x, z.y - 16) < z.radius + 8) {
+          z.hp -= 1;
+          z.hitFlash = 1;
+          // Отбрасывание гибкого тела
+          z.vx += Math.cos(b.angle) * 190;
+          z.vy += Math.sin(b.angle) * 190;
+          bullets.splice(i, 1);
+
+          for (let k = 0; k < 6; k++) {
+            const a = b.angle + (Math.random() - 0.5) * 1.4;
+            const s = 60 + Math.random() * 140;
+            particles.push({
+              x: z.x, y: z.y - 16,
+              vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+              r: 3.5, color: '#95ff2b', life: 0.28, maxLife: 0.28
             });
+          }
 
-            if (fullscreenBtn) {
-                fullscreenBtn.addEventListener('click', toggleFullscreen);
-            }
-
-            function resize() {
-                const w = window.innerWidth || document.documentElement.clientWidth || 800;
-                const h = window.innerHeight || document.documentElement.clientHeight || 600;
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-                canvas.width = Math.floor(w * dpr);
-                canvas.height = Math.floor(h * dpr);
-
-                rotateView = false;
-                if (orientationMode === ORIENT_LANDSCAPE && w < h) {
-                    rotateView = true;
-                    viewW = h;
-                    viewH = w;
-                } else if (orientationMode === ORIENT_PORTRAIT && h < w) {
-                    rotateView = true;
-                    viewW = h;
-                    viewH = w;
-                } else {
-                    viewW = w;
-                    viewH = h;
-                }
-            }
-
-            function mapTouchCoords(clientX, clientY) {
-                const w = window.innerWidth || 800;
-                if (!rotateView) {
-                    return { x: clientX, y: clientY };
-                }
-                return { x: clientY, y: w - clientX };
-            }
-
-            function isUiTouchTarget(target) {
-                return Boolean(target && typeof target.closest === 'function' && target.closest('#ui-layer, .overlay-screen'));
-            }
-
-            function isTouchAssigned(identifier) {
-                return (
-                    (leftStick.active && leftStick.id === identifier) ||
-                    (rightStick.active && rightStick.id === identifier)
-                );
-            }
-
-            function isTouchForJoystick(touch, isLeftSide) {
-                const pt = mapTouchCoords(touch.clientX, touch.clientY);
-                return isLeftSide ? (pt.x < viewW * 0.5) : (pt.x >= viewW * 0.5);
-            }
-
-            function tryCaptureStickTouch(touch, stick, isLeftSide) {
-                if (stick.active || isTouchAssigned(touch.identifier)) {
-                    return false;
-                }
-                if (!isTouchForJoystick(touch, isLeftSide)) {
-                    return false;
-                }
-                const pt = mapTouchCoords(touch.clientX, touch.clientY);
-                stick.active = true;
-                stick.id = touch.identifier;
-                stick.startX = pt.x;
-                stick.startY = pt.y;
-                stick.curX = pt.x;
-                stick.curY = pt.y;
-                stick.normX = 0;
-                stick.normY = 0;
-                return true;
-            }
-
-            orientBtn.addEventListener('click', function() {
-                orientationMode = (orientationMode + 1) % 3;
-                orientBtn.textContent = 'Экран: ' + MODES[orientationMode];
-                if (screen.orientation && screen.orientation.lock) {
-                    try {
-                        if (orientationMode === ORIENT_LANDSCAPE) screen.orientation.lock('landscape').catch(function() {});
-                        else if (orientationMode === ORIENT_PORTRAIT) screen.orientation.lock('portrait').catch(function() {});
-                        else screen.orientation.unlock();
-                    } catch (e) {}
-                }
-                resize();
+          if (z.hp <= 0) {
+            ragdolls.push({
+              x: z.x,
+              y: z.y,
+              angle: b.angle + (Math.random() - 0.5) * 0.5,
+              life: 14
             });
-
-            window.addEventListener('resize', resize);
-            window.addEventListener('orientationchange', function() {
-                setTimeout(resize, 120);
-            });
-
-            function handleJoystickTouchStart(e, stick, isLeftSide) {
-                if (isUiTouchTarget(e.target)) return;
-                let captured = false;
-                for (let i = 0; i < e.changedTouches.length; i++) {
-                    if (stick.active) break;
-                    if (tryCaptureStickTouch(e.changedTouches[i], stick, isLeftSide)) {
-                        captured = true;
-                        break;
-                    }
-                }
-                if (captured) {
-                    e.preventDefault();
-                    initAudio();
-                }
-            }
-
-            function bindDynamicJoystick(zoneEl, stick, isLeftSide) {
-                zoneEl.addEventListener('touchstart', function(e) {
-                    handleJoystickTouchStart(e, stick, isLeftSide);
-                }, { passive: false });
-            }
-
-            window.addEventListener('touchstart', function(e) {
-                if (!rotateView || isUiTouchTarget(e.target)) return;
-                let captured = false;
-                for (let i = 0; i < e.changedTouches.length; i++) {
-                    const t = e.changedTouches[i];
-                    if (isTouchAssigned(t.identifier)) continue;
-                    if (!leftStick.active && tryCaptureStickTouch(t, leftStick, true)) {
-                        captured = true;
-                        continue;
-                    }
-                    if (!rightStick.active && tryCaptureStickTouch(t, rightStick, false)) {
-                        captured = true;
-                        continue;
-                    }
-                }
-                if (captured) {
-                    e.preventDefault();
-                    initAudio();
-                }
-            }, { passive: false });
-
-            window.addEventListener('touchmove', function(e) {
-                if (!leftStick.active && !rightStick.active) return;
-                let moved = false;
-                const maxRadius = 48;
-                for (let i = 0; i < e.touches.length; i++) {
-                    const t = e.touches[i];
-                    const pt = mapTouchCoords(t.clientX, t.clientY);
-                    if (leftStick.active && t.identifier === leftStick.id) {
-                        updateStickVector(leftStick, pt.x, pt.y, maxRadius);
-                        moved = true;
-                    } else if (rightStick.active && t.identifier === rightStick.id) {
-                        updateStickVector(rightStick, pt.x, pt.y, maxRadius);
-                        moved = true;
-                    }
-                }
-                if (moved) {
-                    e.preventDefault();
-                }
-            }, { passive: false });
-
-            function updateStickVector(stick, x, y, maxR) {
-                stick.curX = x;
-                stick.curY = y;
-                const dx = x - stick.startX;
-                const dy = y - stick.startY;
-                const dist = Math.hypot(dx, dy);
-                if (dist < 2) {
-                    stick.normX = 0;
-                    stick.normY = 0;
-                } else {
-                    const clamped = Math.min(dist, maxR);
-                    const ratio = clamped / maxR;
-                    stick.normX = (dx / dist) * ratio;
-                    stick.normY = (dy / dist) * ratio;
-                }
-            }
-
-            function releaseTouches(e) {
-                for (let i = 0; i < e.changedTouches.length; i++) {
-                    const id = e.changedTouches[i].identifier;
-                    if (leftStick.active && leftStick.id === id) {
-                        leftStick.active = false;
-                        leftStick.id = null;
-                        leftStick.normX = 0;
-                        leftStick.normY = 0;
-                    }
-                    if (rightStick.active && rightStick.id === id) {
-                        rightStick.active = false;
-                        rightStick.id = null;
-                        rightStick.normX = 0;
-                        rightStick.normY = 0;
-                    }
-                }
-            }
-
-            window.addEventListener('touchend', releaseTouches);
-            window.addEventListener('touchcancel', releaseTouches);
-
-            bindDynamicJoystick(document.getElementById('left-zone'), leftStick, true);
-            bindDynamicJoystick(document.getElementById('right-zone'), rightStick, false);
-
-            window.addEventListener('keydown', function(e) { keys[e.code] = true; });
-            window.addEventListener('keyup', function(e) { keys[e.code] = false; });
-
-            function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
-                const closestX = Math.max(rx, Math.min(cx, rx + rw));
-                const closestY = Math.max(ry, Math.min(cy, ry + rh));
-                const dx = cx - closestX;
-                const dy = cy - closestY;
-                return (dx * dx + dy * dy) < (cr * cr);
-            }
-
-            function isBlocked(x, y, radius) {
-                if (x - radius < 24 || x + radius > WORLD_W - 24 || y - radius < 24 || y + radius > WORLD_H - 24) {
-                    return true;
-                }
-                for (let i = 0; i < mazeWalls.length; i++) {
-                    const w = mazeWalls[i];
-                    if (circleRectCollide(x, y, radius, w.x, w.y, w.w, w.h)) return true;
-                }
-                for (let i = 0; i < crates.length; i++) {
-                    const c = crates[i];
-                    if (circleRectCollide(x, y, radius, c.x, c.y, c.size, c.size)) return true;
-                }
-                return false;
-            }
-
-            function initGame() {
-                initAudio();
-                buildTextures();
-                resize();
-
-                player.x = WORLD_W * 0.5;
-                player.y = WORLD_H * 0.5;
-                player.hp = 100;
-                player.maxHp = 100;
-                player.damage = 16;
-                player.fireInterval = 11;
-                player.angle = 0;
-                player.facing = 1;
-                player.recoil = 0;
-                player.muzzleFlash = 0;
-
-                mazeWalls = [
-                    { x: 0, y: 0, w: WORLD_W, h: 24 },
-                    { x: 0, y: WORLD_H - 24, w: WORLD_W, h: 24 },
-                    { x: 0, y: 0, w: 24, h: WORLD_H },
-                    { x: WORLD_W - 24, y: 0, w: 24, h: WORLD_H },
-                    { x: 460, y: 420, w: 240, h: 32 },
-                    { x: 460, y: 420, w: 32, h: 220 },
-                    { x: 1100, y: 420, w: 240, h: 32 },
-                    { x: 1308, y: 420, w: 32, h: 220 },
-                    { x: 460, y: 1348, w: 240, h: 32 },
-                    { x: 460, y: 1160, w: 32, h: 220 },
-                    { x: 1100, y: 1348, w: 240, h: 32 },
-                    { x: 1308, y: 1160, w: 32, h: 220 }
-                ];
-
-                crates = [];
-                for (let i = 0; i < 34; i++) {
-                    const cx = 140 + Math.random() * (WORLD_W - 320);
-                    const cy = 140 + Math.random() * (WORLD_H - 320);
-                    if (Math.hypot(cx - player.x, cy - player.y) < 150) continue;
-                    let overlap = false;
-                    for (let w of mazeWalls) {
-                        if (circleRectCollide(cx + 22, cy + 22, 34, w.x, w.y, w.w, w.h)) {
-                            overlap = true;
-                            break;
-                        }
-                    }
-                    if (!overlap) {
-                        crates.push({ x: cx, y: cy, size: 44, hp: 70, maxHp: 70 });
-                    }
-                }
-
-                professor = {
-                    x: 340,
-                    y: 340,
-                    radius: 14,
-                    rescued: false
-                };
-
-                extractionPoint = {
-                    x: WORLD_W - 180,
-                    y: WORLD_H - 180,
-                    radius: 46,
-                    active: false
-                };
-
-                zombies = [];
-                bullets = [];
-                shellCasings = [];
-                particles = [];
-                bloodDecals = [];
-                damageTexts = [];
-                groundCracks = [];
-                pickups = [];
-                wave = 1;
-                score = 0;
-
-                spawnWave(wave);
-                showBanner('Волна 1: Зомби выбираются из-под земли!');
-
-                isRunning = true;
-                startScreen.style.display = 'none';
-                endScreen.style.display = 'none';
-                requestAnimationFrame(gameLoop);
-            }
-
-            function spawnWave(wNum) {
-                const count = 5 + wNum * 3;
-                const speedFactor = wNum === 1 ? 0.62 : Math.min(1.45, 0.72 + (wNum - 1) * 0.14);
-
-                for (let i = 0; i < count; i++) {
-                    const isBoss = (wNum >= 3 && i === count - 1);
-                    let zx = 120 + Math.random() * (WORLD_W - 240);
-                    let zy = 120 + Math.random() * (WORLD_H - 240);
-                    if (Math.hypot(zx - player.x, zy - player.y) < 220) {
-                        zx = (zx + 500) % (WORLD_W - 200) + 100;
-                    }
-
-                    const baseSpeed = isBoss ? 0.95 : (1.15 + Math.random() * 0.35);
-                    zombies.push({
-                        x: zx,
-                        y: zy,
-                        radius: isBoss ? 26 : 14,
-                        speed: baseSpeed * speedFactor,
-                        hp: isBoss ? (240 + wNum * 40) : (28 + wNum * 6),
-                        maxHp: isBoss ? (240 + wNum * 40) : (28 + wNum * 6),
-                        isBoss: isBoss,
-                        variant: i % 3,
-                        attackTimer: 0,
-                        emerging: true,
-                        emergeProgress: 0,
-                        walkPhase: Math.random() * 6
-                    });
-                    groundCracks.push({ x: zx, y: zy, life: 240 });
-                }
-                playSound('emerge');
-            }
-
-            function spawnParticles(x, y, color, count) {
-                for (let i = 0; i < count; i++) {
-                    const a = Math.random() * Math.PI * 2;
-                    const spd = 1 + Math.random() * 3.5;
-                    particles.push({
-                        x: x,
-                        y: y,
-                        vx: Math.cos(a) * spd,
-                        vy: Math.sin(a) * spd,
-                        color: color,
-                        size: 2 + Math.random() * 4,
-                        life: 22
-                    });
-                }
-            }
-
-            function addBloodDecal(x, y, scale) {
-                bloodDecals.push({
-                    x: x,
-                    y: y,
-                    r: (6 + Math.random() * 8) * (scale || 1),
-                    alpha: 0.55
-                });
-                if (bloodDecals.length > 90) bloodDecals.shift();
-            }
-
-            function addDamagePopup(x, y, text, color) {
-                damageTexts.push({
-                    x: x,
-                    y: y,
-                    text: text,
-                    color: color || '#ffd43b',
-                    life: 32
-                });
-            }
-
-            function endGame(victory) {
-                isRunning = false;
-                endScreen.style.display = 'flex';
-                if (victory) {
-                    endTitle.textContent = 'Эвакуация успешна!';
-                    endTitle.style.color = '#69db7c';
-                    endDesc.textContent = 'Ты спас профессора и вырвался из зоны заражения! Итоговый счёт: ' + score;
-                } else {
-                    endTitle.textContent = 'Герой пал';
-                    endTitle.style.color = '#ff5252';
-                    endDesc.textContent = 'Волна: ' + wave + ' • Итоговый счёт: ' + score;
-                }
-            }
-
-            function update() {
-                if (!isRunning) return;
-
-                if (bannerTimer > 0) {
-                    bannerTimer--;
-                    if (bannerTimer === 0) bannerMsg.style.opacity = '0';
-                }
-
-                if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - 0.8);
-                if (player.muzzleFlash > 0) player.muzzleFlash--;
-
-                let moveX = 0;
-                let moveY = 0;
-                if (leftStick.active) {
-                    moveX = leftStick.normX;
-                    moveY = leftStick.normY;
-                } else {
-                    if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
-                    if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
-                    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
-                    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
-                    const kLen = Math.hypot(moveX, moveY);
-                    if (kLen > 1) {
-                        moveX /= kLen;
-                        moveY /= kLen;
-                    }
-                }
-
-                player.isMoving = (moveX !== 0 || moveY !== 0);
-                if (player.isMoving) {
-                    const stepX = moveX * player.maxSpeed;
-                    const stepY = moveY * player.maxSpeed;
-                    if (!isBlocked(player.x + stepX, player.y, player.radius)) {
-                        player.x += stepX;
-                    }
-                    if (!isBlocked(player.x, player.y + stepY, player.radius)) {
-                        player.y += stepY;
-                    }
-                    player.walkPhase += Math.hypot(stepX, stepY) * 0.22;
-                }
-
-                const hasRightAim = rightStick.active && Math.hypot(rightStick.normX, rightStick.normY) > 0.12;
-                if (hasRightAim) {
-                    player.angle = Math.atan2(rightStick.normY, rightStick.normX);
-                } else if (player.isMoving) {
-                    player.angle = Math.atan2(moveY, moveX);
-                }
-
-                if (Math.cos(player.angle) < -0.15) player.facing = -1;
-                else if (Math.cos(player.angle) > 0.15) player.facing = 1;
-
-                const shouldFire = hasRightAim || keys['Space'];
-                if (shouldFire) {
-                    player.fireTimer++;
-                    if (player.fireTimer >= player.fireInterval) {
-                        player.fireTimer = 0;
-                        player.recoil = 3.5;
-                        player.muzzleFlash = 2;
-                        const muzzleX = player.x + Math.cos(player.angle) * 24;
-                        const muzzleY = (player.y - 24) + Math.sin(player.angle) * 24;
-                        bullets.push({
-                            x: muzzleX,
-                            y: muzzleY,
-                            vx: Math.cos(player.angle) * 13,
-                            vy: Math.sin(player.angle) * 13,
-                            damage: player.damage,
-                            life: 44
-                        });
-
-                        // Выброс гильзы на землю как на сцене уровня
-                        shellCasings.push({
-                            x: player.x + player.facing * 4,
-                            y: player.y - 22,
-                            vx: -player.facing * (0.8 + Math.random() * 1.1),
-                            vy: -1.6 - Math.random() * 0.9,
-                            groundY: player.y + (Math.random() - 0.5) * 8,
-                            rot: Math.random() * Math.PI,
-                            life: 160
-                        });
-                        if (shellCasings.length > 45) shellCasings.shift();
-
-                        playSound('shoot');
-                        spawnParticles(muzzleX, muzzleY, '#ffe066', 3);
-                    }
-                } else {
-                    player.fireTimer = player.fireInterval;
-                }
-
-                for (let i = shellCasings.length - 1; i >= 0; i--) {
-                    const sc = shellCasings[i];
-                    if (sc.y < sc.groundY) {
-                        sc.x += sc.vx;
-                        sc.y += sc.vy;
-                        sc.vy += 0.28;
-                        sc.rot += 0.25;
-                    }
-                    sc.life--;
-                    if (sc.life <= 0) shellCasings.splice(i, 1);
-                }
-
-                for (let i = bullets.length - 1; i >= 0; i--) {
-                    const b = bullets[i];
-                    b.x += b.vx;
-                    b.y += b.vy;
-                    b.life--;
-
-                    let remove = b.life <= 0;
-
-                    if (!remove) {
-                        for (let w of mazeWalls) {
-                            if (b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) {
-                                remove = true;
-                                spawnParticles(b.x, b.y, '#adb5bd', 4);
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!remove) {
-                        for (let c of crates) {
-                            if (b.x > c.x && b.x < c.x + c.size && b.y > c.y && b.y < c.y + c.size) {
-                                remove = true;
-                                c.hp -= b.damage;
-                                spawnParticles(b.x, b.y, '#d9822b', 5);
-                                if (c.hp <= 0) {
-                                    spawnParticles(c.x + 22, c.y + 22, '#b07742', 14);
-                                    if (Math.random() < 0.45) {
-                                        pickups.push({
-                                            x: c.x + 22,
-                                            y: c.y + 22,
-                                            type: Math.random() < 0.5 ? 'heal' : 'upgrade'
-                                        });
-                                    }
-                                }
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!remove) {
-                        for (let z of zombies) {
-                            const hitY = z.y - (z.isBoss ? 26 : 16);
-                            if (!z.emerging && Math.hypot(b.x - z.x, b.y - hitY) < z.radius + 7) {
-                                remove = true;
-                                z.hp -= b.damage;
-                                playSound('hit');
-                                addDamagePopup(z.x, z.y - (z.isBoss ? 68 : 44), 'Bam!', '#ffd43b');
-                                spawnParticles(b.x, b.y, z.isBoss ? '#ff6b6b' : '#69db7c', 6);
-                                break;
-                            }
-                        }
-                    }
-
-                    if (remove) bullets.splice(i, 1);
-                }
-
-                crates = crates.filter(function(c) { return c.hp > 0; });
-
-                for (let i = pickups.length - 1; i >= 0; i--) {
-                    const p = pickups[i];
-                    if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + 16) {
-                        playSound('pickup');
-                        if (p.type === 'heal') {
-                            player.hp = Math.min(player.maxHp, player.hp + 30);
-                            addDamagePopup(player.x, player.y - 46, '+30 HP', '#69db7c');
-                        } else {
-                            player.damage += 4;
-                            player.fireInterval = Math.max(6, player.fireInterval - 1);
-                            addDamagePopup(player.x, player.y - 46, 'УРОН +', '#4dabf7');
-                        }
-                        pickups.splice(i, 1);
-                    }
-                }
-
-                for (let i = groundCracks.length - 1; i >= 0; i--) {
-                    groundCracks[i].life--;
-                    if (groundCracks[i].life <= 0) groundCracks.splice(i, 1);
-                }
-
-                for (let i = zombies.length - 1; i >= 0; i--) {
-                    const z = zombies[i];
-                    if (z.emerging) {
-                        z.emergeProgress += 0.016;
-                        if (Math.random() < 0.25) {
-                            spawnParticles(z.x, z.y, '#5c4b37', 1);
-                        }
-                        if (z.emergeProgress >= 1) {
-                            z.emerging = false;
-                        }
-                        continue;
-                    }
-
-                    const ang = Math.atan2(player.y - z.y, player.x - z.x);
-                    const vx = Math.cos(ang) * z.speed;
-                    const vy = Math.sin(ang) * z.speed;
-
-                    if (!isBlocked(z.x + vx, z.y, z.radius)) z.x += vx;
-                    if (!isBlocked(z.x, z.y + vy, z.radius)) z.y += vy;
-                    z.walkPhase += z.speed * 0.22;
-
-                    z.attackTimer++;
-                    if (z.attackTimer >= 48 && Math.hypot(player.x - z.x, player.y - z.y) < player.radius + z.radius + 4) {
-                        z.attackTimer = 0;
-                        const dmg = z.isBoss ? 22 : 9;
-                        player.hp -= dmg;
-                        playSound('hit');
-                        spawnParticles(player.x, player.y - 18, '#ff5252', 10);
-                        addDamagePopup(player.x, player.y - 44, '-' + dmg, '#ff5252');
-                        if (player.hp <= 0) {
-                            endGame(false);
-                            return;
-                        }
-                    }
-
-                    if (z.hp <= 0) {
-                        score += z.isBoss ? 250 : 25;
-                        addBloodDecal(z.x, z.y, z.isBoss ? 1.8 : 1);
-                        spawnParticles(z.x, z.y - 16, z.isBoss ? '#c92a2a' : '#2b8a3e', z.isBoss ? 26 : 14);
-                        zombies.splice(i, 1);
-                    }
-                }
-
-                if (zombies.length === 0) {
-                    wave++;
-                    spawnWave(wave);
-                    showBanner('Волна ' + wave + '!');
-                    if (wave >= 3 && !extractionPoint.active) {
-                        extractionPoint.active = true;
-                        showBanner('Точка эвакуации открыта в правом нижнем углу!');
-                    }
-                }
-
-                if (professor && !professor.rescued) {
-                    if (Math.hypot(player.x - professor.x, player.y - professor.y) < player.radius + professor.radius + 16) {
-                        professor.rescued = true;
-                        player.maxHp = 130;
-                        player.hp = 130;
-                        score += 200;
-                        playSound('pickup');
-                        extractionPoint.active = true;
-                        showBanner('Профессор спасён! Иди в зону ЭВАКУАЦИИ!');
-                    }
-                }
-
-                if (extractionPoint.active && Math.hypot(player.x - extractionPoint.x, player.y - extractionPoint.y) < extractionPoint.radius) {
-                    score += 500;
-                    endGame(true);
-                    return;
-                }
-
-                for (let i = particles.length - 1; i >= 0; i--) {
-                    const p = particles[i];
-                    p.x += p.vx;
-                    p.y += p.vy;
-                    p.life--;
-                    if (p.life <= 0) particles.splice(i, 1);
-                }
-
-                for (let i = damageTexts.length - 1; i >= 0; i--) {
-                    const dt = damageTexts[i];
-                    dt.y -= 0.85;
-                    dt.life--;
-                    if (dt.life <= 0) damageTexts.splice(i, 1);
-                }
-
-                const targetCamX = player.x - viewW * 0.5;
-                const targetCamY = player.y - viewH * 0.5;
-                camera.x += (targetCamX - camera.x) * 0.14;
-                camera.y += (targetCamY - camera.y) * 0.14;
-                camera.x = Math.max(0, Math.min(Math.max(0, WORLD_W - viewW), camera.x));
-                camera.y = Math.max(0, Math.min(Math.max(0, WORLD_H - viewH), camera.y));
-
-                document.getElementById('hp-val').textContent = Math.max(0, Math.ceil(player.hp));
-                document.getElementById('wave-val').textContent = wave;
-                document.getElementById('zombie-val').textContent = zombies.length;
-                document.getElementById('score-val').textContent = score;
-            }
-
-            // Отрисовка главного героя с использованием высокодетализированного спрайта + динамической винтовки и вспышки
-            function drawHero(x, y, angle, phase) {
-                const frameIdx = player.isMoving ? (Math.floor(phase) % 4) : 0;
-                const sprite = cache.heroFrames[frameIdx];
-                const dir = Math.cos(angle) < -0.15 ? -1 : 1;
-                const bob = player.isMoving ? Math.abs(Math.sin((frameIdx / 4) * Math.PI * 2)) * 1.4 : 0;
-
-                ctx.save();
-                ctx.translate(x, y);
-
-                // Отрисовка тела штурмовика из предрендеренного атласа в уменьшенном масштабе
-                ctx.save();
-                ctx.scale(dir * 0.64, 0.64);
-                ctx.drawImage(sprite, -48, -96, 96, 112);
-                ctx.restore();
-
-                // Динамическая штурмовая винтовка M4, кисти в перчатках и дульная вспышка
-                ctx.save();
-                ctx.translate(0, -24 - bob * 0.64);
-                ctx.rotate(angle);
-                if (dir < 0) {
-                    ctx.scale(1, -1);
-                }
-                const rx = -player.recoil;
-                const INK = '#121512';
-
-                // Приклад M4
-                ctx.fillStyle = '#252927';
-                ctx.strokeStyle = INK;
-                ctx.lineWidth = 1.4;
-                ctx.beginPath();
-                ctx.moveTo(rx - 9, -2.5);
-                ctx.lineTo(rx - 2, -2);
-                ctx.lineTo(rx - 2, 2);
-                ctx.lineTo(rx - 9, 4.2);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                // Ствольная коробка и рукоять переноски
-                ctx.fillStyle = '#343a38';
-                ctx.beginPath();
-                ctx.roundRect(rx - 2, -2.6, 12, 5, 1.2);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = '#212523';
-                ctx.fillRect(rx + 0.5, -4.6, 7.5, 2);
-                ctx.strokeRect(rx + 0.5, -4.6, 7.5, 2);
-
-                // Магазин
-                ctx.fillStyle = '#2b302e';
-                ctx.beginPath();
-                ctx.moveTo(rx + 6, 2.2);
-                ctx.lineTo(rx + 9.5, 2.2);
-                ctx.lineTo(rx + 10.5, 8.2);
-                ctx.lineTo(rx + 7, 8.2);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-
-                // Цевьё с планками Пикатинни
-                ctx.fillStyle = '#3e4542';
-                ctx.beginPath();
-                ctx.roundRect(rx + 10, -2.3, 10, 4.2, 1);
-                ctx.fill();
-                ctx.stroke();
-
-                // Ствол, мушка и пламегаситель
-                ctx.fillStyle = '#181a19';
-                ctx.fillRect(rx + 20, -1.1, 7.5, 2);
-                ctx.beginPath();
-                ctx.moveTo(rx + 21.5, -1.1);
-                ctx.lineTo(rx + 22.8, -4.2);
-                ctx.lineTo(rx + 24, -1.1);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillRect(rx + 26.5, -1.6, 2.8, 3);
-
-                // Руки в тактических перчатках, держащие винтовку
-                ctx.fillStyle = '#2f362d';
-                ctx.beginPath();
-                ctx.arc(rx + 3.5, 2.5, 2.8, 0, Math.PI * 2);
-                ctx.arc(rx + 14.5, 1.2, 2.6, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                // Остроконечная комикс-вспышка выстрела как на концепте
-                if (player.muzzleFlash > 0) {
-                    const fx = rx + 30;
-                    const glow = ctx.createRadialGradient(fx + 5, 0, 1, fx + 5, 0, 16);
-                    glow.addColorStop(0, 'rgba(255, 243, 191, 0.95)');
-                    glow.addColorStop(0.5, 'rgba(255, 169, 77, 0.6)');
-                    glow.addColorStop(1, 'rgba(255, 120, 0, 0)');
-                    ctx.fillStyle = glow;
-                    ctx.beginPath();
-                    ctx.arc(fx + 5, 0, 16, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = '#ff922b';
-                    ctx.beginPath();
-                    ctx.moveTo(fx, 0);
-                    ctx.lineTo(fx + 5, -6.5);
-                    ctx.lineTo(fx + 8, -2.5);
-                    ctx.lineTo(fx + 19, 0);
-                    ctx.lineTo(fx + 8, 2.5);
-                    ctx.lineTo(fx + 5, 6.5);
-                    ctx.closePath();
-                    ctx.fill();
-
-                    ctx.fillStyle = '#fff9db';
-                    ctx.beginPath();
-                    ctx.moveTo(fx + 1, 0);
-                    ctx.lineTo(fx + 4.5, -3.5);
-                    ctx.lineTo(fx + 13, 0);
-                    ctx.lineTo(fx + 4.5, 3.5);
-                    ctx.closePath();
-                    ctx.fill();
-                }
-
-                ctx.restore();
-                ctx.restore();
-            }
-
-            // Отрисовка ортогональных зомби и красного босса с вытянутыми анатомическими руками
-            function drawZombie(z) {
-                const ang = Math.atan2(player.y - z.y, player.x - z.x);
-                const dir = Math.cos(ang) < 0 ? -1 : 1;
-                const frameIdx = Math.floor(z.walkPhase) % 4;
-
-                ctx.save();
-                ctx.translate(z.x, z.y);
-
-                if (z.emerging) {
-                    const s = Math.max(0.15, z.emergeProgress);
-                    ctx.scale(s, s);
-                    ctx.globalAlpha = s;
-                }
-
-                if (z.isBoss) {
-                    const bSprite = cache.bossFrames[frameIdx];
-                    ctx.save();
-                    ctx.scale(dir * 0.68, 0.68);
-                    ctx.drawImage(bSprite, -68, -134, 136, 152);
-                    ctx.restore();
-
-                    // Массивные руки-кулаки босса с броневыми наручами
-                    ctx.save();
-                    ctx.translate(0, -42);
-                    ctx.rotate(ang);
-                    if (dir < 0) ctx.scale(1, -1);
-
-                    ctx.fillStyle = '#b51f1f';
-                    ctx.strokeStyle = '#1a0606';
-                    ctx.lineWidth = 1.8;
-                    ctx.beginPath();
-                    ctx.roundRect(8, -17, 17, 7, 3);
-                    ctx.roundRect(8, 10, 17, 7, 3);
-                    ctx.fill();
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#8d9986';
-                    ctx.beginPath();
-                    ctx.arc(25, -13.5, 4.2, 0, Math.PI * 2);
-                    ctx.arc(25, 13.5, 4.2, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.restore();
-                } else {
-                    const zSprite = cache.zombieFrames[z.variant % 3][frameIdx];
-                    ctx.save();
-                    ctx.scale(dir * 0.65, 0.65);
-                    ctx.drawImage(zSprite, -40, -82, 80, 96);
-                    ctx.restore();
-
-                    // Вытянутые когтистые руки зомби по направлению к игроку
-                    const skinColors = ['#74a868', '#86b569', '#6ca175'];
-                    ctx.save();
-                    ctx.translate(0, -25);
-                    ctx.rotate(ang);
-                    if (dir < 0) ctx.scale(1, -1);
-
-                    ctx.fillStyle = skinColors[z.variant % 3];
-                    ctx.strokeStyle = '#151914';
-                    ctx.lineWidth = 1.4;
-                    ctx.beginPath();
-                    ctx.roundRect(4, -9.5, 14.5, 3.8, 1.8);
-                    ctx.roundRect(4, 5.7, 14.5, 3.8, 1.8);
-                    ctx.fill();
-                    ctx.stroke();
-
-                    // Кисти и пальцы
-                    ctx.beginPath();
-                    ctx.moveTo(18.5, -9.5);
-                    ctx.lineTo(21.5, -10.2);
-                    ctx.moveTo(18.5, -7.5);
-                    ctx.lineTo(22, -7.5);
-                    ctx.moveTo(18.5, 7.5);
-                    ctx.lineTo(22, 7.5);
-                    ctx.moveTo(18.5, 9.5);
-                    ctx.lineTo(21.5, 10.2);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                if (!z.emerging && z.hp < z.maxHp) {
-                    const barW = z.radius * 2;
-                    const barY = z.isBoss ? -74 : -46;
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-                    ctx.beginPath();
-                    ctx.roundRect(-z.radius, barY, barW, 4.5, 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = z.isBoss ? '#ff6b6b' : '#51cf66';
-                    ctx.beginPath();
-                    ctx.roundRect(-z.radius, barY, barW * Math.max(0, z.hp / z.maxHp), 4.5, 2);
-                    ctx.fill();
-                }
-
-                ctx.restore();
-            }
-
-            function render() {
-                const dpr = canvas.width / (window.innerWidth || 800);
-                ctx.save();
-                ctx.scale(dpr, dpr);
-
-                if (rotateView) {
-                    const w = window.innerWidth || 800;
-                    ctx.translate(w, 0);
-                    ctx.rotate(Math.PI / 2);
-                }
-
-                ctx.clearRect(0, 0, viewW, viewH);
-
-                ctx.save();
-                ctx.translate(-camera.x, -camera.y);
-
-                const pat = ctx.createPattern(cache.ground, 'repeat');
-                ctx.fillStyle = pat;
-                ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-                for (let bd of bloodDecals) {
-                    const bGrad = ctx.createRadialGradient(bd.x, bd.y, 1, bd.x, bd.y, bd.r);
-                    bGrad.addColorStop(0, 'rgba(145, 20, 20, ' + (bd.alpha * 0.9) + ')');
-                    bGrad.addColorStop(0.7, 'rgba(110, 14, 14, ' + (bd.alpha * 0.55) + ')');
-                    bGrad.addColorStop(1, 'rgba(90, 10, 10, 0)');
-                    ctx.fillStyle = bGrad;
-                    ctx.beginPath();
-                    ctx.ellipse(bd.x, bd.y, bd.r, bd.r * 0.68, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                // Стреляные гильзы на земле
-                for (let sc of shellCasings) {
-                    ctx.save();
-                    ctx.translate(sc.x, sc.y);
-                    ctx.rotate(sc.rot);
-                    ctx.fillStyle = '#ffd43b';
-                    ctx.strokeStyle = '#3b2e08';
-                    ctx.lineWidth = 0.8;
-                    ctx.fillRect(-2, -1, 4, 2);
-                    ctx.strokeRect(-2, -1, 4, 2);
-                    ctx.restore();
-                }
-
-                for (let gc of groundCracks) {
-                    ctx.save();
-                    ctx.translate(gc.x, gc.y);
-                    const holeGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-                    holeGrad.addColorStop(0, 'rgba(12, 9, 6, 0.92)');
-                    holeGrad.addColorStop(0.7, 'rgba(32, 24, 16, 0.68)');
-                    holeGrad.addColorStop(1, 'rgba(32, 24, 16, 0)');
-                    ctx.fillStyle = holeGrad;
-                    ctx.beginPath();
-                    ctx.ellipse(0, 0, 22, 12, 0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.strokeStyle = '#18120c';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.moveTo(-16, -2);
-                    ctx.lineTo(-6, 2);
-                    ctx.lineTo(4, -3);
-                    ctx.lineTo(15, 2);
-                    ctx.stroke();
-                    ctx.restore();
-                }
-
-                if (extractionPoint && extractionPoint.active) {
-                    const pulse = 4 * Math.sin(Date.now() / 180);
-                    const extGrad = ctx.createRadialGradient(
-                        extractionPoint.x,
-                        extractionPoint.y,
-                        4,
-                        extractionPoint.x,
-                        extractionPoint.y,
-                        extractionPoint.radius + pulse + 8
-                    );
-                    extGrad.addColorStop(0, 'rgba(105, 219, 124, 0.42)');
-                    extGrad.addColorStop(0.75, 'rgba(64, 192, 87, 0.16)');
-                    extGrad.addColorStop(1, 'rgba(64, 192, 87, 0)');
-                    ctx.fillStyle = extGrad;
-                    ctx.beginPath();
-                    ctx.ellipse(extractionPoint.x, extractionPoint.y, extractionPoint.radius + pulse + 6, (extractionPoint.radius + pulse + 6) * 0.72, 0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.strokeStyle = '#69db7c';
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.ellipse(extractionPoint.x, extractionPoint.y, extractionPoint.radius + pulse, (extractionPoint.radius + pulse) * 0.7, 0, 0, Math.PI * 2);
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#fff';
-                    ctx.font = 'bold 12px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('ЭВАКУАЦИЯ', extractionPoint.x, extractionPoint.y - extractionPoint.radius * 0.7 - 10);
-                }
-
-                for (let p of pickups) {
-                    const floatY = Math.sin(Date.now() / 220) * 3.5;
-                    const glowColor = p.type === 'heal' ? 'rgba(81, 207, 102, 0.35)' : 'rgba(77, 171, 247, 0.35)';
-                    const glow = ctx.createRadialGradient(p.x, p.y + floatY, 2, p.x, p.y + floatY, 20);
-                    glow.addColorStop(0, glowColor);
-                    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                    ctx.fillStyle = glow;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y + floatY, 20, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    const boxGrad = ctx.createLinearGradient(p.x - 10, p.y - 10 + floatY, p.x + 10, p.y + 10 + floatY);
-                    if (p.type === 'heal') {
-                        boxGrad.addColorStop(0, '#69db7c');
-                        boxGrad.addColorStop(1, '#2f9e44');
-                    } else {
-                        boxGrad.addColorStop(0, '#4dabf7');
-                        boxGrad.addColorStop(1, '#1971c2');
-                    }
-                    ctx.fillStyle = boxGrad;
-                    ctx.beginPath();
-                    ctx.roundRect(p.x - 10, p.y - 10 + floatY, 20, 20, 4);
-                    ctx.fill();
-
-                    ctx.strokeStyle = '#181b1e';
-                    ctx.lineWidth = 1.8;
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#fff';
-                    ctx.font = 'bold 13px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(p.type === 'heal' ? '+' : '★', p.x, p.y + 4.5 + floatY);
-                }
-
-                const renderList = [];
-
-                for (let c of crates) {
-                    renderList.push({ y: c.y + c.size, type: 'crate', obj: c });
-                }
-                for (let w of mazeWalls) {
-                    renderList.push({ y: w.y + w.h, type: 'wall', obj: w });
-                }
-                for (let z of zombies) {
-                    renderList.push({ y: z.y, type: 'zombie', obj: z });
-                }
-                if (professor && !professor.rescued) {
-                    renderList.push({ y: professor.y, type: 'prof', obj: professor });
-                }
-                renderList.push({ y: player.y, type: 'player', obj: player });
-
-                renderList.sort(function(a, b) { return a.y - b.y; });
-
-                for (let item of renderList) {
-                    if (item.type === 'crate') {
-                        const c = item.obj;
-                        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-                        ctx.beginPath();
-                        ctx.roundRect(c.x + 4, c.y + c.size - 2, c.size, 7, 3);
-                        ctx.fill();
-
-                        ctx.drawImage(cache.crate, c.x, c.y, c.size, c.size);
-                        if (c.hp < c.maxHp) {
-                            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-                            ctx.fillRect(c.x, c.y - 7, c.size, 4);
-                            ctx.fillStyle = '#ffd43b';
-                            ctx.fillRect(c.x, c.y - 7, c.size * (c.hp / c.maxHp), 4);
-                        }
-                    } else if (item.type === 'wall') {
-                        const w = item.obj;
-                        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-                        ctx.fillRect(w.x + 3, w.y + w.h, w.w, 7);
-
-                        const wallTopGrad = ctx.createLinearGradient(w.x, w.y, w.x, w.y + w.h);
-                        wallTopGrad.addColorStop(0, '#9a9685');
-                        wallTopGrad.addColorStop(1, '#7a7667');
-                        ctx.fillStyle = wallTopGrad;
-                        ctx.fillRect(w.x, w.y, w.w, w.h);
-
-                        const frontH = Math.min(11, Math.floor(w.h * 0.36));
-                        if (frontH > 2) {
-                            const wallFrontGrad = ctx.createLinearGradient(0, w.y + w.h - frontH, 0, w.y + w.h);
-                            wallFrontGrad.addColorStop(0, '#5f5c50');
-                            wallFrontGrad.addColorStop(1, '#47443b');
-                            ctx.fillStyle = wallFrontGrad;
-                            ctx.fillRect(w.x, w.y + w.h - frontH, w.w, frontH);
-                        }
-
-                        // Каменная кладка с чёрным контуром как на сцене уровня
-                        ctx.strokeStyle = '#1f1e18';
-                        ctx.lineWidth = 1.8;
-                        ctx.strokeRect(w.x, w.y, w.w, w.h);
-
-                        ctx.lineWidth = 1.2;
-                        if (w.w > w.h) {
-                            for (let bx = w.x + 36; bx < w.x + w.w - 16; bx += 36) {
-                                ctx.beginPath();
-                                ctx.moveTo(bx, w.y);
-                                ctx.lineTo(bx, w.y + w.h);
-                                ctx.stroke();
-                            }
-                        } else {
-                            for (let by = w.y + 32; by < w.y + w.h - 16; by += 32) {
-                                ctx.beginPath();
-                                ctx.moveTo(w.x, by);
-                                ctx.lineTo(w.x + w.w, by);
-                                ctx.stroke();
-                            }
-                        }
-                    } else if (item.type === 'zombie') {
-                        drawZombie(item.obj);
-                    } else if (item.type === 'player') {
-                        drawHero(player.x, player.y, player.angle, player.walkPhase);
-                    } else if (item.type === 'prof') {
-                        const pr = item.obj;
-                        ctx.save();
-                        ctx.translate(pr.x, pr.y);
-
-                        ctx.save();
-                        ctx.scale(0.65, 0.65);
-                        ctx.drawImage(cache.profSprite, -48, -98, 96, 116);
-                        ctx.restore();
-
-                        ctx.fillStyle = '#ffd43b';
-                        ctx.strokeStyle = '#1b1e23';
-                        ctx.lineWidth = 2.5;
-                        ctx.font = 'bold 11px sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.strokeText('ПРОФЕССОР', 0, -54);
-                        ctx.fillText('ПРОФЕССОР', 0, -54);
-                        ctx.restore();
-                    }
-                }
-
-                for (let b of bullets) {
-                    const trailGrad = ctx.createLinearGradient(b.x - b.vx * 1.4, b.y - b.vy * 1.4, b.x, b.y);
-                    trailGrad.addColorStop(0, 'rgba(255, 212, 59, 0)');
-                    trailGrad.addColorStop(1, 'rgba(255, 224, 102, 0.85)');
-                    ctx.strokeStyle = trailGrad;
-                    ctx.lineWidth = 3;
-                    ctx.beginPath();
-                    ctx.moveTo(b.x - b.vx * 1.4, b.y - b.vy * 1.4);
-                    ctx.lineTo(b.x, b.y);
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#fff9db';
-                    ctx.beginPath();
-                    ctx.arc(b.x, b.y, 3.6, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                for (let p of particles) {
-                    ctx.globalAlpha = Math.max(0, p.life / 22);
-                    ctx.fillStyle = p.color;
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-                ctx.globalAlpha = 1;
-
-                for (let dt of damageTexts) {
-                    ctx.globalAlpha = Math.max(0, dt.life / 32);
-                    ctx.font = 'bold 15px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.82)';
-                    ctx.lineWidth = 3;
-                    ctx.strokeText(dt.text, dt.x, dt.y);
-                    ctx.fillStyle = dt.color;
-                    ctx.fillText(dt.text, dt.x, dt.y);
-                }
-                ctx.globalAlpha = 1;
-
-                ctx.restore();
-
-                const vig = ctx.createRadialGradient(
-                    viewW * 0.5,
-                    viewH * 0.5,
-                    Math.min(viewW, viewH) * 0.34,
-                    viewW * 0.5,
-                    viewH * 0.5,
-                    Math.max(viewW, viewH) * 0.74
-                );
-                vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-                vig.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
-                ctx.fillStyle = vig;
-                ctx.fillRect(0, 0, viewW, viewH);
-
-                drawFloatingStick(leftStick);
-                drawFloatingStick(rightStick);
-
-                ctx.restore();
-            }
-
-            function drawFloatingStick(stick) {
-                if (!stick.active) return;
-                ctx.save();
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(stick.startX, stick.startY, 48, 0, Math.PI * 2);
-                ctx.stroke();
-
-                const knobX = stick.startX + stick.normX * 48;
-                const knobY = stick.startY + stick.normY * 48;
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-                ctx.beginPath();
-                ctx.arc(knobX, knobY, 18, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
-            }
-
-            function gameLoop() {
-                update();
-                render();
-                if (isRunning) {
-                    requestAnimationFrame(gameLoop);
-                }
-            }
-
-            function registerServiceWorker() {
-                if ('serviceWorker' in navigator && window.location.protocol.indexOf('http') === 0) {
-                    const registerFn = function() {
-                        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function() {});
-                    };
-                    if (document.readyState === 'complete') {
-                        registerFn();
-                    } else {
-                        window.addEventListener('load', registerFn, { once: true });
-                    }
-                }
-            }
-
-            startBtn.addEventListener('click', initGame);
-            restartBtn.addEventListener('click', initGame);
-
-            syncFullscreenButton();
-            registerServiceWorker();
-
-            if (document.readyState === 'complete') {
-                resize();
-            } else {
-                window.addEventListener('load', resize, { once: true });
-            }
-        })();
-    </script>
+            if (ragdolls.length > 18) ragdolls.shift();
+            zombies.splice(j, 1);
+          }
+          break;
+        }
+      }
+    }
+
+    // 4. Зомби (гибкое, раскачивающееся преследование)
+    spawnCooldown -= dt;
+    if (spawnCooldown <= 0 && zombies.length < 18) {
+      spawnZombie();
+      spawnCooldown = 1.6;
+    }
+
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      z.phase += dt * 7.5 * z.wobble;
+      z.hitFlash = Math.max(0, z.hitFlash - dt * 6);
+
+      const dx = player.x - z.x;
+      const dy = player.y - z.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const dirX = dx / d;
+      const dirY = dy / d;
+
+      // Разделение между зомби, чтобы толпа обтекала друг друга пластично
+      let sepX = 0, sepY = 0;
+      for (let j = 0; j < zombies.length; j++) {
+        if (i === j) continue;
+        const o = zombies[j];
+        const sdx = z.x - o.x;
+        const sdy = z.y - o.y;
+        const sd = Math.hypot(sdx, sdy);
+        if (sd > 0 && sd < 34) {
+          const push = (34 - sd) / 34;
+          sepX += (sdx / sd) * push * 140;
+          sepY += (sdy / sd) * push * 140;
+        }
+      }
+
+      // Небольшое синусоидальное виляние при ходьбе
+      const sway = Math.sin(z.phase) * 0.28;
+      const moveAngle = Math.atan2(dirY, dirX) + sway;
+      z.angle = lerpAngle(z.angle, Math.atan2(dirY, dirX), 1 - Math.exp(-8 * dt));
+
+      const desiredVx = Math.cos(moveAngle) * z.speed + sepX;
+      const desiredVy = Math.sin(moveAngle) * z.speed + sepY;
+
+      z.vx = lerp(z.vx, desiredVx, 1 - Math.exp(-7 * dt));
+      z.vy = lerp(z.vy, desiredVy, 1 - Math.exp(-7 * dt));
+
+      z.x += z.vx * dt;
+      z.y += z.vy * dt;
+      resolveWallCollisions(z);
+    }
+
+    // 5. Частицы и тела
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.92;
+      p.vy *= 0.92;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = ragdolls.length - 1; i >= 0; i--) {
+      ragdolls[i].life -= dt;
+      if (ragdolls[i].life <= 0) ragdolls.splice(i, 1);
+    }
+
+    // Плавная камера с лёгким упреждением в сторону прицела
+    const lookAheadX = Math.cos(player.aimAngle) * 45;
+    const lookAheadY = Math.sin(player.aimAngle) * 35;
+    camera.x = lerp(camera.x, player.x + lookAheadX, 1 - Math.exp(-7 * dt));
+    camera.y = lerp(camera.y, player.y + lookAheadY, 1 - Math.exp(-7 * dt));
+  }
+
+  // --- ОТРИСОВКА В СТИЛЕ СКРИНШОТА (ТОЛСТАЯ ОБВОДКА, ПЛАСТИЧНЫЕ ФОРМЫ, 2.5D СТЕНЫ) ---
+  function drawFloor() {
+    ctx.fillStyle = '#8b8c94';
+    ctx.fillRect(0, 0, world.width, world.height);
+
+    // Плитка пола
+    ctx.strokeStyle = 'rgba(42, 43, 50, 0.24)';
+    ctx.lineWidth = 1.5;
+    const tile = 90;
+    for (let x = 0; x <= world.width; x += tile) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, world.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= world.height; y += tile) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(world.width, y);
+      ctx.stroke();
+    }
+
+    // Тёмные потёртости на полу
+    ctx.fillStyle = 'rgba(55, 56, 64, 0.35)';
+    for (const s of floorSpots) {
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, s.r, s.r * 0.65, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Поверженные серые зомби на полу
+  function drawRagdoll(r) {
+    ctx.save();
+    ctx.translate(r.x, r.y);
+    ctx.rotate(r.angle);
+    ctx.globalAlpha = Math.min(1, r.life / 2);
+
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#181920';
+    ctx.fillStyle = '#c8cad1';
+
+    // Туловище + руки/ноги в расслабленной позе
+    ctx.beginPath();
+    ctx.roundRect(-20, -9, 34, 18, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // Голова
+    ctx.beginPath();
+    ctx.arc(18, 2, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Вытянутая рука
+    ctx.beginPath();
+    ctx.moveTo(4, -7);
+    ctx.quadraticCurveTo(14, -18, 24, -13);
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#181920';
+    ctx.stroke();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#c8cad1';
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Декоративное растение в горшке (как в углах коридоров на скриншоте)
+  function drawPlant(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#181920';
+
+    // Горшок
+    ctx.fillStyle = '#d8d9de';
+    ctx.beginPath();
+    ctx.moveTo(-13, -16);
+    ctx.lineTo(13, -16);
+    ctx.lineTo(10, 4);
+    ctx.lineTo(-10, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Листья
+    const leaves = [
+      { ang: -0.9, len: 22 },
+      { ang: -0.35, len: 26 },
+      { ang: 0.25, len: 25 },
+      { ang: 0.85, len: 21 },
+      { ang: -1.45, len: 18 }
+    ];
+    for (const lf of leaves) {
+      ctx.save();
+      ctx.translate(0, -16);
+      ctx.rotate(lf.ang);
+      ctx.fillStyle = '#43b832';
+      ctx.beginPath();
+      ctx.ellipse(0, -lf.len * 0.55, 5.5, lf.len * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Пластичный кислотно-зелёный зомби
+  function drawZombie(z) {
+    const walkSin = Math.sin(z.phase);
+    const walkCos = Math.cos(z.phase);
+    const facingLeft = Math.cos(z.angle) < 0;
+    const dirSign = facingLeft ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(z.x, z.y);
+
+    // Тень на полу
+    ctx.fillStyle = 'rgba(20, 22, 28, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const mainColor = z.hitFlash > 0.2 ? '#ffffff' : '#8cff1a';
+    const shadeColor = z.hitFlash > 0.2 ? '#e6ffe0' : '#65cc00';
+
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = '#17191e';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Гибкие ноги (кривые линии с шагом)
+    const foot1X = walkSin * 8;
+    const foot1Y = 2 + Math.max(0, -walkCos * 3);
+    const foot2X = -walkSin * 8;
+    const foot2Y = 2 + Math.max(0, walkCos * 3);
+
+    const hipX = dirSign * 2;
+    const hipY = -14 + Math.abs(walkSin) * 2;
+
+    // Задняя нога
+    ctx.beginPath();
+    ctx.moveTo(hipX - 3, hipY);
+    ctx.quadraticCurveTo(hipX + foot2X * 0.6 - dirSign * 4, -6, foot2X, foot2Y);
+    ctx.lineWidth = 7.5;
+    ctx.strokeStyle = '#17191e';
+    ctx.stroke();
+    ctx.lineWidth = 3.6;
+    ctx.strokeStyle = shadeColor;
+    ctx.stroke();
+
+    // Передняя нога
+    ctx.beginPath();
+    ctx.moveTo(hipX + 3, hipY);
+    ctx.quadraticCurveTo(hipX + foot1X * 0.6 + dirSign * 4, -6, foot1X, foot1Y);
+    ctx.lineWidth = 7.5;
+    ctx.strokeStyle = '#17191e';
+    ctx.stroke();
+    ctx.lineWidth = 3.6;
+    ctx.stroke();
+
+    // Сутулый, гибкий торс (дуга вперёд)
+    const shoulderX = hipX + dirSign * (8 + walkCos * 2);
+    const shoulderY = hipY - 17 + walkSin * 1.8;
+
+    ctx.beginPath();
+    ctx.moveTo(hipX, hipY);
+    ctx.quadraticCurveTo(hipX - dirSign * 4, (hipY + shoulderY) * 0.5, shoulderX, shoulderY);
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#17191e';
+    ctx.stroke();
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = mainColor;
+    ctx.stroke();
+
+    // Вытянутые вперёд «резиновые» руки зомби
+    const reachX = Math.cos(z.angle) * 20;
+    const reachY = Math.sin(z.angle) * 10;
+
+    // Дальняя рука
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY + 2);
+    ctx.quadraticCurveTo(
+      shoulderX + reachX * 0.55,
+      shoulderY - 5 + walkSin * 3,
+      shoulderX + reachX,
+      shoulderY + 3 + reachY * 0.5 - walkSin * 3
+    );
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = '#17191e';
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = shadeColor;
+    ctx.stroke();
+
+    // Голова зомби (наклонена вперёд)
+    const headX = shoulderX + dirSign * 6 + Math.cos(z.angle) * 3;
+    const headY = shoulderY - 9 + walkCos * 1.5;
+
+    ctx.fillStyle = mainColor;
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#17191e';
+    ctx.beginPath();
+    ctx.arc(headX, headY, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ближняя рука
+    ctx.beginPath();
+    ctx.moveTo(shoulderX, shoulderY + 4);
+    ctx.quadraticCurveTo(
+      shoulderX + reachX * 0.6,
+      shoulderY + 9 - walkSin * 3,
+      shoulderX + reachX * 1.05,
+      shoulderY + 7 + reachY * 0.5 + walkSin * 3
+    );
+    ctx.lineWidth = 6.8;
+    ctx.strokeStyle = '#17191e';
+    ctx.stroke();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = mainColor;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Пластичный главный герой (белая голова, тёмная форма, зелёная плазменная пушка)
+  function drawPlayer() {
+    const walkSin = Math.sin(player.walkPhase);
+    const walkCos = Math.cos(player.walkPhase);
+    const aimCos = Math.cos(player.aimAngle);
+    const aimSin = Math.sin(player.aimAngle);
+    const facingLeft = aimCos < 0;
+    const dirSign = facingLeft ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Тень под ногами
+    ctx.fillStyle = 'rgba(20, 22, 28, 0.38)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 17, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const hipX = player.leanX * 0.4;
+    const hipY = -14 + Math.abs(walkSin) * 1.8;
+
+    // Гибкие ноги в тёмных брюках
+    const f1X = walkSin * 9;
+    const f1Y = 2 - Math.max(0, walkCos * 3.5);
+    const f2X = -walkSin * 9;
+    const f2Y = 2 - Math.max(0, -walkCos * 3.5);
+
+    // Задняя нога
+    ctx.beginPath();
+    ctx.moveTo(hipX - dirSign * 2, hipY);
+    ctx.quadraticCurveTo(hipX + f2X * 0.5, -6, f2X, f2Y);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#16171d';
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#383b36';
+    ctx.stroke();
+
+    // Передняя нога
+    ctx.beginPath();
+    ctx.moveTo(hipX + dirSign * 2, hipY);
+    ctx.quadraticCurveTo(hipX + f1X * 0.5, -6, f1X, f1Y);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#16171d';
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#4b4f47';
+    ctx.stroke();
+
+    // Гибкий торс с наклоном от скорости и отдачи
+    const shoulderX = hipX + player.leanX + dirSign * 2;
+    const shoulderY = hipY - 17 + player.leanY * 0.6;
+
+    ctx.beginPath();
+    ctx.moveTo(hipX, hipY);
+    ctx.quadraticCurveTo((hipX + shoulderX) * 0.5 - dirSign * 2, (hipY + shoulderY) * 0.5, shoulderX, shoulderY);
+    ctx.lineWidth = 15;
+    ctx.strokeStyle = '#16171d';
+    ctx.stroke();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#4e5248';
+    ctx.stroke();
+
+    // Белая гладкая голова (как на скриншоте)
+    const headX = shoulderX + aimCos * 3;
+    const headY = shoulderY - 12 + aimSin * 2;
+
+    ctx.fillStyle = '#f2f3f7';
+    ctx.strokeStyle = '#16171d';
+    ctx.lineWidth = 2.7;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Оружие и гибкие руки, тянущиеся за прицелом
+    const gunBackX = shoulderX - aimCos * (4 + player.recoil * 5);
+    const gunBackY = shoulderY + 2 - aimSin * (3 + player.recoil * 3);
+    const gunTipX = shoulderX + aimCos * (26 - player.recoil * 4);
+    const gunTipY = shoulderY + 2 + aimSin * (18 - player.recoil * 3);
+
+    // Дальняя поддерживающая рука (изогнутая дуга к цевью)
+    ctx.beginPath();
+    ctx.moveTo(shoulderX + dirSign * 3, shoulderY + 1);
+    ctx.quadraticCurveTo(
+      (shoulderX + gunTipX) * 0.5,
+      shoulderY + 8,
+      (gunBackX + gunTipX) * 0.55,
+      (gunBackY + gunTipY) * 0.55
+    );
+    ctx.lineWidth = 6.5;
+    ctx.strokeStyle = '#16171d';
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#565a4f';
+    ctx.stroke();
+
+    // Корпус пушки с кислотно-зелёным энергоблоком (как на референсе)
+    ctx.beginPath();
+    ctx.moveTo(gunBackX, gunBackY);
+    ctx.lineTo(gunTipX, gunTipY);
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = '#16171d';
+    ctx.stroke();
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#62a832';
+    ctx.stroke();
+
+    // Яркая зелёная плазменная вставка на стволе
+    ctx.beginPath();
+    ctx.moveTo(lerp(gunBackX, gunTipX, 0.45), lerp(gunBackY, gunTipY, 0.45));
+    ctx.lineTo(lerp(gunBackX, gunTipX, 0.92), lerp(gunBackY, gunTipY, 0.92));
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#9dff3b';
+    ctx.stroke();
+
+    // Ближняя рука на рукояти
+    ctx.beginPath();
+    ctx.moveTo(shoulderX - dirSign * 2, shoulderY + 2);
+    ctx.quadraticCurveTo(
+      shoulderX - dirSign * 4,
+      shoulderY + 8,
+      lerp(gunBackX, gunTipX, 0.32),
+      lerp(gunBackY, gunTipY, 0.32)
+    );
+    ctx.lineWidth = 6.8;
+    ctx.strokeStyle = '#16171d';
+    ctx.stroke();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#64695c';
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // 2.5D стены и полки (верхняя крышка + передняя вертикальная грань)
+  function drawWallOrShelf(w) {
+    const depth = w.type === 'shelf' ? 28 : WALL_DEPTH;
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#181920';
+
+    if (w.type === 'wall') {
+      // Передняя вертикальная стенка (темнее)
+      ctx.fillStyle = '#5e5f6e';
+      ctx.beginPath();
+      ctx.rect(w.x, w.y - depth + w.h, w.w, depth);
+      ctx.fill();
+      ctx.stroke();
+
+      // Верхняя грань стены (светлее)
+      ctx.fillStyle = '#8b8c9c';
+      ctx.beginPath();
+      ctx.rect(w.x, w.y - depth, w.w, w.h);
+      ctx.fill();
+      ctx.stroke();
+
+      // Декоративные проломы / кирпичи как на передней стене со скриншота
+      if (w.damaged) {
+        const bx = w.x + w.w * 0.28;
+        const by = w.y - depth + w.h;
+        ctx.fillStyle = '#b98b73';
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + 36, by);
+        ctx.lineTo(bx + 28, by + 15);
+        ctx.lineTo(bx + 8, by + 13);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else {
+      // Стеллаж / полка с зелёными колбами
+      ctx.fillStyle = '#4e505c';
+      ctx.fillRect(w.x, w.y - depth + w.h, w.w, depth);
+      ctx.strokeRect(w.x, w.y - depth + w.h, w.w, depth);
+
+      // Поперечная полка
+      ctx.beginPath();
+      ctx.moveTo(w.x, w.y - depth * 0.45 + w.h);
+      ctx.lineTo(w.x + w.w, w.y - depth * 0.45 + w.h);
+      ctx.stroke();
+
+      // Верхняя крышка
+      ctx.fillStyle = '#7c7e8c';
+      ctx.fillRect(w.x, w.y - depth, w.w, w.h);
+      ctx.strokeRect(w.x, w.y - depth, w.w, w.h);
+
+      // Зелёные банки/предметы на полке
+      ctx.fillStyle = '#6fe33b';
+      for (let ox = w.x + 24; ox < w.x + w.w - 18; ox += 44) {
+        ctx.beginPath();
+        ctx.arc(ox, w.y - depth + w.h * 0.5, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+
+  // --- СОРТИРОВКА ПО ГЛУБИНЕ (Y-SORTING ДЛЯ ПРАВИЛЬНОГО ПЕРЕКРЫТИЯ СТЕН И ПЕРСОНАЖЕЙ) ---
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.translate(W * 0.5 - camera.x, H * 0.5 - camera.y);
+
+    drawFloor();
+
+    for (const r of ragdolls) drawRagdoll(r);
+
+    // Собираем все 2.5D объекты в единый список и сортируем по нижнему краю (Y)
+    const renderables = [];
+
+    for (const w of walls) {
+      renderables.push({ sortY: w.y + w.h, draw: () => drawWallOrShelf(w) });
+    }
+    for (const p of plants) {
+      renderables.push({ sortY: p.y + 4, draw: () => drawPlant(p) });
+    }
+    for (const z of zombies) {
+      renderables.push({ sortY: z.y, draw: () => drawZombie(z) });
+    }
+    renderables.push({ sortY: player.y, draw: () => drawPlayer() });
+
+    renderables.sort((a, b) => a.sortY - b.sortY);
+    for (const item of renderables) item.draw();
+
+    // Плазменные снаряды
+    for (const b of bullets) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.angle);
+      ctx.fillStyle = '#b4ff4d';
+      ctx.strokeStyle = '#181920';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-10, -3.5, 20, 7, 3.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Частицы попаданий и выстрелов
+    for (const p of particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // --- ИНТЕРФЕЙС ВИРТУАЛЬНЫХ СТИКОВ ---
+    drawVirtualSticks();
+  }
+
+  function drawVirtualSticks() {
+    for (const side of ['left', 'right']) {
+      const s = sticks[side];
+      const baseX = s.active ? s.startX : (side === 'left' ? 95 : W - 95);
+      const baseY = s.active ? s.startY : H - 95;
+      const knobX = s.active ? s.x : baseX;
+      const knobY = s.active ? s.y : baseY;
+
+      ctx.save();
+      ctx.strokeStyle = s.active ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.22)';
+      ctx.fillStyle = 'rgba(20, 22, 28, 0.25)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(baseX, baseY, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = side === 'right'
+        ? (s.active ? 'rgba(140, 255, 26, 0.7)' : 'rgba(140, 255, 26, 0.35)')
+        : (s.active ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.3)');
+      ctx.beginPath();
+      ctx.arc(knobX, knobY, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // --- ИГРОВОЙ ЦИКЛ ---
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
 </body>
 </html>
